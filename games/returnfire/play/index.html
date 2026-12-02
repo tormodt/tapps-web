@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Neon Return Fire — 1995 Capture The Flag Arcade</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- MAIN MENU -->
+    <div id="menuOverlay" class="overlay active">
+      <div class="menu-card">
+        <div class="pill pill-magenta">1995 CAPTURE THE FLAG ARKADE</div>
+        <h1 class="title">NEON RETURN FIRE</h1>
+        <div class="pill-row">
+          <span class="pill pill-gold" id="menuBestPill">REKORD: 0</span>
+          <span class="pill pill-cyan" id="menuStylePill">NEON NIGHT OPS</span>
+        </div>
+
+        <div class="btn-stack">
+          <button id="btnPlay1P" class="btn btn-primary-cyan">▶ 1P MOT AI</button>
+          <button id="btnPlay2P" class="btn btn-primary-magenta">⚔ 2P VERSUS (SPLIT-SCREEN)</button>
+          <button id="btnLeaderboard" class="btn btn-outline-gold">🏆 TOPPLISTE</button>
+          <button id="btnSettings" class="btn btn-outline-cyan">⚙ INNSTILLINGER</button>
+          <a href="../index.html" class="btn btn-outline-cyan" style="text-decoration:none;text-align:center;">← TILBAKE TIL TAPPS ARCADE</a>
+        </div>
+
+        <div class="controls-legend">
+          <div><strong class="cyan">P1:</strong> WASD • Space/F Skyt • G Mine • 1-4 / Q Bytt kjøretøy</div>
+          <div><strong class="magenta">P2:</strong> Piltaster • Enter/RShift Skyt • . Mine • 7-0 / Tab Bytt kjøretøy</div>
+          <div><strong class="gold">Felles:</strong> V Neon ↔ 90s Retro • P/Esc Pause • Gamepad støttes</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD (shown during gameplay) -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <span class="pill pill-gold" id="hudP1Score">POENG 0</span>
+        <span class="pill pill-cyan" id="hudIsland">ØY 1</span>
+        <span class="pill pill-magenta" id="hudP1Reserves">★ 4</span>
+        <div class="bars">
+          <div class="bar-row"><span>HP</span><div class="bar-bg"><div id="p1HpBar" class="bar-fill green"></div></div></div>
+          <div class="bar-row"><span>FUEL</span><div class="bar-bg"><div id="p1FuelBar" class="bar-fill cyan"></div></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <span class="pill pill-magenta" id="hudObjective">SPRENG FIENDENS FLAGGTÅRN FØRST</span>
+      </div>
+
+      <div class="hud-right">
+        <div id="hudP2Group" class="hud-p2 hidden">
+          <div class="bars">
+            <div class="bar-row"><span>HP</span><div class="bar-bg"><div id="p2HpBar" class="bar-fill green"></div></div></div>
+            <div class="bar-row"><span>FUEL</span><div class="bar-bg"><div id="p2FuelBar" class="bar-fill magenta"></div></div></div>
+          </div>
+          <span class="pill pill-magenta" id="hudP2Score">P2 ★4 (0)</span>
+        </div>
+        <button id="btnStyleToggle" class="hud-btn cyan">NEON</button>
+        <button id="btnPause" class="hud-btn">⏸</button>
+      </div>
+    </div>
+
+    <!-- VEHICLE DOCKS (when inside base) -->
+    <div id="dockP1" class="vehicle-dock dock-p1 hidden">
+      <button data-v="HELI" class="v-btn active">1 HELI</button>
+      <button data-v="TANK" class="v-btn">2 TANK</button>
+      <button data-v="ASV" class="v-btn">3 ASV</button>
+      <button data-v="JEEP" class="v-btn">4 JEEP</button>
+    </div>
+
+    <div id="dockP2" class="vehicle-dock dock-p2 hidden">
+      <button data-v="HELI" class="v-btn active">7 HELI</button>
+      <button data-v="TANK" class="v-btn">8 TANK</button>
+      <button data-v="ASV" class="v-btn">9 ASV</button>
+      <button data-v="JEEP" class="v-btn">0 JEEP</button>
+    </div>
+
+    <!-- TOUCH CONTROLS (auto-shown on touchscreens / tablets) -->
+    <div id="touchP1" class="touch-layer hidden">
+      <div id="joyP1" class="joystick joy-p1"><div id="knobP1" class="joy-knob"></div></div>
+      <div class="action-btns act-p1">
+        <button id="mineBtnP1" class="touch-btn mine hidden">MINE</button>
+        <button id="fireBtnP1" class="touch-btn fire">SKYT</button>
+      </div>
+    </div>
+    <div id="touchP2" class="touch-layer hidden">
+      <div class="action-btns act-p2">
+        <button id="mineBtnP2" class="touch-btn mine hidden">MINE</button>
+        <button id="fireBtnP2" class="touch-btn fire-p2">SKYT</button>
+      </div>
+      <div id="joyP2" class="joystick joy-p2"><div id="knobP2" class="joy-knob knob-p2"></div></div>
+    </div>
+
+    <!-- ISLAND CLEARED BANNER -->
+    <div id="clearOverlay" class="overlay">
+      <div class="modal-card border-gold">
+        <h2 id="clearTitle" class="gold">ØY 1 EROBRET!</h2>
+        <div class="pill pill-cyan" id="clearSub">POENG: 0</div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseOverlay" class="overlay">
+      <div class="modal-card border-cyan">
+        <h2 class="cyan">OPPDRAG PAUSET</h2>
+        <div class="btn-stack">
+          <button id="btnResume" class="btn btn-primary-cyan">▶ FORTSETT</button>
+          <button id="btnRestart" class="btn btn-outline-gold">↻ NYTT OPPDRAG</button>
+          <button id="btnMenuFromPause" class="btn btn-outline-magenta">⌂ HOVEDMENY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameOverOverlay" class="overlay">
+      <div class="modal-card border-magenta">
+        <h2 class="red">OPPDRAG FEILET</h2>
+        <div id="newBestBadge" class="pill pill-gold hidden">NY PERSONLIG REKORD!</div>
+        <div class="pill-row">
+          <span class="pill pill-gold" id="goScore">POENG: 0</span>
+          <span class="pill pill-cyan" id="goIsland">ØY 1</span>
+        </div>
+        <div class="btn-stack">
+          <button id="btnRevive" class="btn btn-primary-green">⚡ GJENOPPLIV • 3 IGJEN</button>
+          <button id="btnRestartGO" class="btn btn-outline-cyan">↻ NYTT OPPDRAG</button>
+          <button id="btnMenuFromGO" class="btn btn-outline-magenta">⌂ HOVEDMENY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD OVERLAY -->
+    <div id="leaderboardOverlay" class="overlay">
+      <div class="modal-card wide border-gold">
+        <div class="modal-header">
+          <h2 class="gold">ARKADE HALL OF FAME</h2>
+          <button id="btnCloseLeaderboard" class="hud-btn">← TILBAKE</button>
+        </div>
+        <div id="leaderboardList" class="leaderboard-list"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS OVERLAY -->
+    <div id="settingsOverlay" class="overlay">
+      <div class="modal-card wide border-cyan">
+        <div class="modal-header">
+          <h2 class="cyan">INNSTILLINGER</h2>
+          <button id="btnCloseSettings" class="hud-btn">← TILBAKE</button>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>Standard 90-talls taktisk stil</span>
+            <input type="checkbox" id="optRetro" />
+          </label>
+          <label class="setting-row">
+            <span>Lydeffekter</span>
+            <input type="checkbox" id="optSound" checked />
+          </label>
+          <label class="setting-row">
+            <span>Klassisk orkester-tema (Ride of the Valkyries)</span>
+            <input type="checkbox" id="optMusic" checked />
+          </label>
+          <div class="setting-row column">
+            <span>Kommandør-navn (Toppliste)</span>
+            <input type="text" id="optCallsign" maxlength="14" value="CMD-95" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

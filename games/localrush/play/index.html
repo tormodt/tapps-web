@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play Local Rush: Physics Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #090f1d; color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; touch-action: none;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px 14px; background: rgba(9, 15, 29, 0.9); border-bottom: 1px solid rgba(45, 212, 191, 0.25);
+      font-size: 0.84rem; font-weight: 800; z-index: 10;
+    }
+    .group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { padding: 5px 11px; border-radius: 999px; background: rgba(15, 30, 50, 0.9); border: 1px solid rgba(45, 212, 191, 0.35); color: #99f6e4; }
+    .pill-gold { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .pill-hot { border-color: rgba(255, 107, 87, 0.6); color: #fda4af; }
+    .btn-mini {
+      padding: 6px 11px; border-radius: 10px; border: 1px solid rgba(45, 212, 191, 0.45);
+      background: rgba(45, 212, 191, 0.14); color: #f0fdfa; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 0.8rem;
+    }
+    .stage { position: relative; flex: 1; width: 100%; overflow: hidden; }
+    canvas#gameCanvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(7, 12, 24, 0.86); backdrop-filter: blur(10px); padding: 20px; text-align: center; z-index: 20; overflow-y: auto;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      width: 100%; max-width: 440px; background: #10192e; border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 22px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .card h1 { font-size: 1.9rem; font-weight: 900; color: #2dd4bf; margin-bottom: 6px; }
+    .card p { color: #cbd5e1; font-size: 0.92rem; margin-bottom: 14px; }
+    .city-input {
+      width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(45, 212, 191, 0.4);
+      background: #091021; color: #fff; font-size: 1rem; font-weight: 700; margin-bottom: 10px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 16px; }
+    .chip {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(255,255,255,0.05); color: #e2e8f0; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .chip:hover, .chip.active { border-color: #2dd4bf; background: rgba(45, 212, 191, 0.2); color: #99f6e4; }
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+    .btn {
+      padding: 13px 22px; border-radius: 14px; border: none; font-size: 0.96rem; font-weight: 900; cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(135deg, #2dd4bf, #0ea5e9); color: #04131c; }
+    .btn-hot { background: linear-gradient(135deg, #ff6b57, #f59e0b); color: #190804; }
+    .btn-outline { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); color: #fff; }
+    #diplomaPreview { max-height: 290px; border-radius: 14px; border: 2px solid #2dd4bf; margin: 10px auto; display: none; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="group">
+      <a class="btn-mini" href="../index.html">← Back</a>
+      <span class="pill" id="hudZone">ASKØY • KLEPPESTØ</span>
+    </div>
+    <div class="group">
+      <span class="pill pill-gold" id="hudScore">SCORE 0</span>
+      <span class="pill pill-hot" id="hudMult">1x</span>
+      <span class="pill" id="hudSpeed">0 KM/H</span>
+      <button class="btn-mini" id="btnMute">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="menuOverlay" class="overlay">
+      <div class="card">
+        <h1>LOCAL RUSH</h1>
+        <p>Pick any hometown (no GPS!) • Hold Space / Mouse / Touch to dive down hills, release to soar &amp; pull 360° flips!</p>
+        <input id="cityInput" class="city-input" type="text" value="Askøy" placeholder="Type any city or town..." maxlength="24" />
+        <div class="chips" id="cityChips">
+          <button class="chip active">Askøy</button>
+          <button class="chip">Bergen</button>
+          <button class="chip">Oslo</button>
+          <button class="chip">Trondheim</button>
+          <button class="chip">London</button>
+          <button class="chip">Tokyo</button>
+          <button class="chip">New York</button>
+        </div>
+        <button id="btnStart" class="btn btn-primary" style="width:100%;">▶ START RUN</button>
+      </div>
+    </div>
+
+    <div id="checkpointOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 style="color:#fbbf24;">CHECKPOINT!</h1>
+        <p id="cpText">Bank your points safely, or push forward for a bigger multiplier!</p>
+        <div class="btn-row">
+          <button id="btnCashOut" class="btn btn-outline">💰 CASH OUT</button>
+          <button id="btnPush" class="btn btn-hot">🔥 PUSH FOR 2X!</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="resultOverlay" class="overlay hidden">
+      <div class="card">
+        <h1 id="resTitle">RUN COMPLETE</h1>
+        <p id="resStats"></p>
+        <img id="diplomaPreview" alt="9:16 Neon Score Diploma" />
+        <div class="btn-row">
+          <button id="btnDownloadDiploma" class="btn btn-hot">📸 SAVE 9:16 DIPLOMA</button>
+          <button id="btnAgain" class="btn btn-primary">🔁 PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play Neon Turret: Retro AA Shooter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #0a0714; color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; touch-action: none;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px 14px; background: rgba(13, 10, 26, 0.92);
+      border-bottom: 1px solid rgba(168, 85, 247, 0.3); font-size: 0.84rem; font-weight: 800;
+    }
+    .group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { padding: 5px 11px; border-radius: 999px; background: rgba(30, 18, 56, 0.9); border: 1px solid rgba(168, 85, 247, 0.4); color: #e9d5ff; }
+    .pill-gold { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .pill-cyan { border-color: rgba(34, 211, 238, 0.45); color: #a5f3fc; }
+    .btn-mini {
+      padding: 6px 11px; border-radius: 10px; border: 1px solid rgba(168, 85, 247, 0.5);
+      background: rgba(168, 85, 247, 0.16); color: #faf5ff; font-weight: 800; cursor: pointer; text-decoration: none; font-size: 0.8rem;
+    }
+    .stage { position: relative; flex: 1; width: 100%; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(9, 6, 20, 0.84); backdrop-filter: blur(8px); text-align: center; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 2.1rem; font-weight: 900; color: #c084fc; margin-bottom: 8px; letter-spacing: 0.04em; }
+    .overlay p { color: #cbd5e1; max-width: 400px; margin-bottom: 18px; font-size: 0.94rem; }
+    .btn-play {
+      padding: 13px 28px; border-radius: 14px; border: none; font-size: 1rem; font-weight: 900; cursor: pointer;
+      background: linear-gradient(135deg, #a855f7, #22d3ee); color: #090614; box-shadow: 0 10px 28px rgba(168, 85, 247, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="group">
+      <a class="btn-mini" href="../index.html">← Back</a>
+      <span class="pill pill-gold" id="hudScore">SCORE 0</span>
+      <span class="pill" id="hudBest">BEST 0</span>
+      <span class="pill pill-cyan" id="hudWave">WAVE 1</span>
+    </div>
+    <div class="group">
+      <span class="pill" id="hudThreat">L 0/4 • R 0/4</span>
+      <button class="btn-mini" id="btnView">3D AA-GUNNER</button>
+      <button class="btn-mini" id="btnMute">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="gameCanvas"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="ovTitle">NEON TURRET</h1>
+      <p id="ovDesc">Shoot helicopters, jets, bombs &amp; paratroopers before 4 land on either side! Aim with Mouse/Touch or ◀ ▶, Click/Space to fire. Press V to switch 2D ↔ 3D AA-Gunner.</p>
+      <button id="btnStart" class="btn-play">▶ DEFEND BASE</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play Neon Frogger: Retro Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060d0b; color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .topbar {
+      width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px; font-size: 0.85rem; font-weight: 800;
+    }
+    .pill {
+      padding: 5px 10px; border-radius: 999px; background: rgba(16, 40, 32, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0;
+    }
+    .pill-gold { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .btn-mini {
+      padding: 6px 11px; border-radius: 10px; border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.14); color: #ecfdf5; font-weight: 800; cursor: pointer;
+      text-decoration: none; font-size: 0.8rem;
+    }
+    .stage { position: relative; width: 100%; max-width: 520px; flex: 1; max-height: 760px; display: grid; place-items: center; padding: 4px 10px; }
+    canvas { width: 100%; height: 100%; max-width: 500px; max-height: 600px; border-radius: 16px; border: 2px solid rgba(52, 211, 153, 0.35); background: #071310; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(5, 12, 10, 0.84); backdrop-filter: blur(8px); border-radius: 16px; text-align: center; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 2rem; font-weight: 900; color: #34d399; margin-bottom: 8px; letter-spacing: 0.04em; }
+    .overlay p { color: #cbd5e1; max-width: 340px; margin-bottom: 18px; font-size: 0.94rem; }
+    .btn-play {
+      padding: 13px 28px; border-radius: 14px; border: none; font-size: 1rem; font-weight: 900; cursor: pointer;
+      background: linear-gradient(135deg, #34d399, #10b981); color: #052016; box-shadow: 0 10px 28px rgba(52, 211, 153, 0.4);
+    }
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 46px); gap: 6px; padding: 6px 0 10px;
+    }
+    .dpad button {
+      border-radius: 12px; border: 1px solid rgba(52, 211, 153, 0.35); background: rgba(16, 40, 32, 0.8);
+      color: #d1fae5; font-size: 1.15rem; font-weight: 900; cursor: pointer;
+    }
+    .dpad button:active { background: rgba(52, 211, 153, 0.4); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="btn-mini" href="../index.html">← Back</a>
+    <span class="pill pill-gold" id="hudScore">SCORE 0</span>
+    <span class="pill" id="hudBest">BEST 0</span>
+    <span class="pill" id="hudLvl">LVL 1</span>
+    <button class="btn-mini" id="btnMode">NEON</button>
+    <button class="btn-mini" id="btnMute">🔊</button>
+  </div>
+
+  <div class="stage">
+    <canvas id="gameCanvas" width="520" height="560"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="ovTitle">NEON FROGGER</h1>
+      <p id="ovDesc">Hop 5 highway lanes &amp; 5 river lanes to reach all 5 home bays! Use Arrow keys / WASD, Swipe, or D-pad. Press V to switch Neon ↔ 80s Pixel.</p>
+      <button id="btnStart" class="btn-play">▶ PLAY NOW</button>
+    </div>
+  </div>
+
+  <div class="dpad" aria-label="Touch D-Pad">
+    <div></div>
+    <button data-dir="up">▲</button>
+    <div></div>
+    <button data-dir="left">◀</button>
+    <button data-dir="down">▼</button>
+    <button data-dir="right">▶</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
