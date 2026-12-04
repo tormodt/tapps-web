@@ -2,7 +2,7 @@
 
 Static web portal and playable HTML5 browser versions of all 4 Tapps Arcade games:
 
-1. **Frogger: Retro Arcade** (`games/frogger/`)
+1. **Frogger** (`games/frogger/`)
 2. **Local Rush: Physics Arcade** (`games/localrush/`)
 3. **Neon Return Fire: CTF Arcade** (`games/returnfire/`)
 4. **Neon Turret: Retro AA Shooter** (`games/turret/`)
