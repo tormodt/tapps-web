@@ -120,18 +120,22 @@
     muzzle = Math.max(0, muzzle - dt);
     if (firing || keys[" "]) fire();
 
-    // Spawn helicopters
+    // Spawn helicopters (balanced pace & capped paratrooper drops per helicopter)
     spawnTimer -= dt;
-    if (spawnTimer <= 0) {
+    const activeHelis = craft.filter(c => c.type === "heli").length;
+    const maxHelis = Math.min(4, 2 + Math.floor(wave / 3));
+    if (spawnTimer <= 0 && activeHelis < maxHelis) {
       const fromLeft = Math.random() < 0.5;
+      const dropsLeft = (wave >= 4 && Math.random() < 0.35) ? 2 : 1;
       craft.push({
         type: "heli",
         x: fromLeft ? -40 : W + 40,
         y: 64 + Math.random() * (H * 0.24),
-        vx: (fromLeft ? 1 : -1) * (95 + wave * 12 + Math.random() * 45),
-        dropTimer: 0.7 + Math.random() * 1.4
+        vx: (fromLeft ? 1 : -1) * (88 + wave * 10 + Math.random() * 35),
+        dropTimer: 1.0 + Math.random() * 1.6,
+        dropsLeft
       });
-      spawnTimer = Math.max(0.75, 2.0 - wave * 0.12);
+      spawnTimer = Math.max(1.4, 3.2 - wave * 0.14);
     }
 
     // Spawn bomber jets
@@ -142,10 +146,10 @@
         type: "jet",
         x: fromLeft ? -50 : W + 50,
         y: 44 + Math.random() * 60,
-        vx: (fromLeft ? 1 : -1) * (240 + wave * 22),
+        vx: (fromLeft ? 1 : -1) * (205 + wave * 16),
         dropped: false
       });
-      jetTimer = Math.max(3.0, 7.5 - wave * 0.4);
+      jetTimer = Math.max(3.6, 8.2 - wave * 0.38);
     }
 
     // Update craft
@@ -153,9 +157,10 @@
       c.x += c.vx * dt;
       if (c.type === "heli") {
         c.dropTimer -= dt;
-        if (c.dropTimer <= 0 && c.x > 60 && c.x < W - 60 && Math.abs(c.x - W / 2) > 75) {
-          c.dropTimer = 1.6 + Math.random() * 1.4;
-          troopers.push({ x: c.x, y: c.y + 12, vy: 58 + wave * 5, chute: true });
+        if (c.dropsLeft > 0 && c.dropTimer <= 0 && c.x > 70 && c.x < W - 70 && Math.abs(c.x - W / 2) > 85) {
+          c.dropsLeft--;
+          c.dropTimer = 1.8 + Math.random() * 1.4;
+          troopers.push({ x: c.x, y: c.y + 12, vy: 44 + wave * 3.5, chute: true });
         }
       } else if (c.type === "jet" && !c.dropped && Math.abs(c.x - W / 2) < 120) {
         c.dropped = true;
