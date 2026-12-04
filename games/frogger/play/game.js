@@ -11,9 +11,31 @@
   const hudBest = document.getElementById("hudBest");
   const hudLvl = document.getElementById("hudLvl");
 
+  const stage = document.getElementById("stage") || canvas.parentElement;
   const COLS = 13, ROWS = 14, CELL = 40;
   const W = COLS * CELL, H = ROWS * CELL;
-  canvas.width = W; canvas.height = H;
+  let renderScale = 1;
+
+  function resizeCanvas() {
+    const pad = 20;
+    const availW = Math.max(260, stage.clientWidth - pad);
+    const availH = Math.max(280, stage.clientHeight - pad);
+    const scale = Math.min(availW / W, availH / H);
+    const displayW = Math.floor(W * scale);
+    const displayH = Math.floor(H * scale);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = `${displayW}px`;
+    canvas.style.height = `${displayH}px`;
+    canvas.width = Math.round(displayW * dpr);
+    canvas.height = Math.round(displayH * dpr);
+    renderScale = scale * dpr;
+  }
+
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resizeCanvas).observe(stage);
+  }
 
   let retroMode = false;
   let muted = false;
@@ -244,6 +266,7 @@
   }
 
   function draw() {
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
     ctx.clearRect(0, 0, W, H);
     // Background bands
     ctx.fillStyle = retroMode ? "#000033" : "#071a26";

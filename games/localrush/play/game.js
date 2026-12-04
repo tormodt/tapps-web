@@ -179,7 +179,7 @@
     g.fillStyle = "#f472b6"; g.font = "800 22px system-ui";
     g.fillText(`@ me if you can beat this in ${city} 👇`, 270, 825);
     g.fillStyle = "#64748b"; g.font = "700 16px system-ui";
-    g.fillText("LOCAL RUSH • TAPPS ARCADE", 270, 885);
+    g.fillText("LOCAL RUSH • Tapps", 270, 885);
     return dc.toDataURL("image/png");
   }
 
