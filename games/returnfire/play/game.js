@@ -1,4 +1,4 @@
-// Neon Return Fire — Web Edition (1P vs AI & 2P Split-Screen)
+// Bunker Strike — Web Edition (1P vs AI & 2P Split-Screen)
 // Same spec, visual style (Neon Night Ops <-> 90s Classic Tactical) & audio as the Android edition.
 
 const VEHICLES = {

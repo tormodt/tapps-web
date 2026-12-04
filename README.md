@@ -4,8 +4,8 @@ Static web portal and playable HTML5 browser versions of all 4 Tapps Arcade game
 
 1. **Frogger** (`games/frogger/`)
 2. **Local Rush: Physics Arcade** (`games/localrush/`)
-3. **Neon Return Fire: CTF Arcade** (`games/returnfire/`)
-4. **Neon Turret: Retro AA Shooter** (`games/turret/`)
+3. **Bunker Strike** (`games/returnfire/`)
+4. **Sky Turret** (`games/turret/`)
 
 Also includes a unified **Privacy Policy** (`privacy.html`) ready for Google Play Console (`tapps-support@ttonnesen.no`).
 
