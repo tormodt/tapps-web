@@ -225,23 +225,68 @@ a {
   flex: 1;
 }
 
-.card-cta {
-  display: inline-flex;
+.card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.icon-btn {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 6px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.74rem;
   color: var(--text);
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.game-card:hover .card-cta {
-  background: color-mix(in srgb, var(--card-accent, #22d3ee) 18%, transparent);
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn:hover {
+  transform: translateY(-2px);
+}
+
+.icon-btn-play {
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #6ee7b7;
+}
+
+.icon-btn-play:hover {
+  background: rgba(52, 211, 153, 0.18);
+  border-color: #34d399;
+}
+
+.icon-btn-apple {
+  opacity: 0.55;
+  cursor: default;
+  color: #cbd5e1;
+}
+
+.icon-btn-apple:hover {
+  transform: none;
+}
+
+.icon-btn-web {
+  background: color-mix(in srgb, var(--card-accent, #22d3ee) 20%, transparent);
+  border-color: color-mix(in srgb, var(--card-accent, #22d3ee) 65%, transparent);
+  color: #ffffff;
+}
+
+.icon-btn-web:hover {
+  background: color-mix(in srgb, var(--card-accent, #22d3ee) 34%, transparent);
   border-color: var(--card-accent, var(--accent));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--card-accent, #22d3ee) 32%, transparent);
 }
 
 /* Game Detail Landing Page */
