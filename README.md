@@ -2,9 +2,9 @@
 
 Static web portal and playable HTML5 browser versions of all 4 Tapps Arcade games:
 
-1. **Frogger** (`games/frogger/`)
+1. **Frogger** (`games/frogrush/`)
 2. **Local Rush: Physics Arcade** (`games/localrush/`)
-3. **Bunker Strike** (`games/returnfire/`)
+3. **Bunker Strike** (`games/bunkerstrike/`)
 4. **Sky Turret** (`games/turret/`)
 
 Also includes a unified **Privacy Policy** (`privacy.html`) ready for Google Play Console (`tapps-support@ttonnesen.no`).
