@@ -64,6 +64,7 @@
   let score = 0, lives = 3, level = 1, timeLeft = 45, maxRowReached = 12;
   let frog = { x: 6 * CELL + CELL / 2, y: 12 * CELL + CELL / 2, row: 12, dir: 0 };
   let homes = [false, false, false, false, false];
+  let frogsSavedTotal = 0;
   let flyHome = -1, flyTimer = 0;
   let lanes = [];
   let particles = [];
@@ -72,7 +73,8 @@
   const HOME_COLS = [1, 3.5, 6, 8.5, 11];
 
   function buildLanes() {
-    const spd = 1 + (level - 1) * 0.16;
+    // +5% cumulative speed for every frog brought across
+    const spd = Math.pow(1.05, frogsSavedTotal);
     lanes = [
       // River rows 2..6
       { row: 2, type: "log", dir: 1, speed: 68 * spd, items: makeItems(3, 145, 220) },
@@ -113,7 +115,7 @@
   }
 
   function startGame() {
-    score = 0; lives = 3; level = 1;
+    score = 0; lives = 3; level = 1; frogsSavedTotal = 0;
     homes = [false, false, false, false, false];
     buildLanes();
     resetFrog();
@@ -182,6 +184,9 @@
         killFrog("MISSED HOME BAY!");
       } else {
         homes[landed] = true;
+        frogsSavedTotal++;
+        // Increase speed of all moving vehicles, logs, turtles & crocodiles by +5% immediately
+        for (const lane of lanes) lane.speed *= 1.05;
         const bonus = Math.round(timeLeft) * 10 + (flyHome === landed ? 200 : 0);
         score += 100 + bonus;
         if (flyHome === landed) { flashMsg = "FLY BONUS +200!"; flashTimer = 1.5; flyHome = -1; }
