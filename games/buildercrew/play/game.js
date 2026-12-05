@@ -292,19 +292,58 @@
     updateHud();
   }
 
-  const imgData = ctx.createImageData(W, H);
+  const terrainCanvas = document.createElement("canvas");
+  terrainCanvas.width = W;
+  terrainCanvas.height = H;
+  const tctx = terrainCanvas.getContext("2d");
+  const imgData = tctx.createImageData(W, H);
+
+  let viewRect = { ox: 0, oy: 0, sw: W, sh: H, sx: 1, sy: 1 };
+  function resizeHiDpi() {
+    const stage = document.getElementById("stage");
+    const cw = Math.max(320, stage ? stage.clientWidth : window.innerWidth);
+    const ch = Math.max(180, stage ? stage.clientHeight : window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = Math.min(cw / W, ch / H);
+    const sw = W * scale, sh = H * scale;
+    viewRect = { ox: (cw - sw) / 2, oy: (ch - sh) / 2, sw, sh, sx: scale, sy: scale };
+  }
+  resizeHiDpi();
+  window.addEventListener("resize", resizeHiDpi);
+
   function draw() {
+    const cw = canvas.width / Math.min(window.devicePixelRatio || 1, 2);
+    const ch = canvas.height / Math.min(window.devicePixelRatio || 1, 2);
+    const { ox, oy, sw, sh, sx, sy } = viewRect;
+
+    // 1. High-DPI gradient background + cyber grid
+    const bg = ctx.createLinearGradient(0, 0, 0, ch);
+    bg.addColorStop(0, "#040914"); bg.addColorStop(0.5, "#091326"); bg.addColorStop(1, "#060b18");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 16; i++) { ctx.beginPath(); ctx.moveTo((sw / 16) * i, 0); ctx.lineTo((sw / 16) * i, sh); ctx.stroke(); }
+    for (let j = 1; j < 9; j++) { ctx.beginPath(); ctx.moveTo(0, (sh / 9) * j); ctx.lineTo(sw, (sh / 9) * j); ctx.stroke(); }
+
+    // 2. Destructible terrain offscreen -> scaled crisply
     const data = imgData.data;
     for (let y = 0; y < H; y++) {
+      const gridY = (y % 12 === 0);
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         const m = terrain[y * W + x];
         if (m === AIR) {
-          const grid = (x % 20 === 0 || y % 20 === 0);
-          data[i] = grid ? 12 : 6; data[i + 1] = grid ? 28 : 11; data[i + 2] = grid ? 50 : 24; data[i + 3] = 255;
+          data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0;
         } else if (m === DIRT) {
           const top = y > 0 && terrain[(y - 1) * W + x] === AIR;
           if (top) { data[i] = 34; data[i + 1] = 211; data[i + 2] = 238; data[i + 3] = 255; }
+          else if (gridY || x % 12 === 0) { data[i] = 30; data[i + 1] = 58; data[i + 2] = 95; data[i + 3] = 255; }
           else { data[i] = 15; data[i + 1] = 33; data[i + 2] = 59; data[i + 3] = 255; }
         } else if (m === STEEL) {
           const b = (x % 8 === 0 || y % 8 === 0);
@@ -317,45 +356,107 @@
         }
       }
     }
-    ctx.putImageData(imgData, 0, 0);
+    tctx.putImageData(imgData, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(terrainCanvas, 0, 0, sw, sh);
+    ctx.imageSmoothingEnabled = true;
 
     const lvl = LEVELS[levelIdx];
-    // Spawn hatch
+    // 3. Spawn hatch (crisp vector)
+    const hx = lvl.sx * sx, hy = (lvl.sy - 6) * sy, hw = 24 * sx, hh = 8 * sy;
     ctx.fillStyle = "#22d3ee";
-    ctx.fillRect(lvl.sx - 12, lvl.sy - 6, 24, 6);
-    // Exit portal
-    ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2;
-    ctx.strokeRect(lvl.ex - 7, lvl.ey - 18, 14, 18);
-    ctx.fillStyle = "rgba(52,211,153,0.3)";
-    ctx.fillRect(lvl.ex - 5, lvl.ey - 16, 10, 16);
+    ctx.beginPath(); ctx.roundRect(hx - hw / 2, hy, hw, hh, 3 * sx); ctx.fill();
+    ctx.fillStyle = "#060b18";
+    ctx.fillRect(hx - hw * 0.35, hy + hh * 0.3, hw * 0.7, hh * 0.7);
 
-    // Neon crew troopers
+    // 4. Exit portal (glowing neon arch)
+    const ex = lvl.ex * sx, ey = lvl.ey * sy, pw = 16 * sx, ph = 20 * sy;
+    const pulse = 0.75 + 0.25 * Math.sin(tick * 0.14);
+    ctx.fillStyle = `rgba(52, 211, 153, ${0.22 * pulse})`;
+    ctx.beginPath(); ctx.arc(ex, ey - ph * 0.5, 18 * sx, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(52, 211, 153, ${0.35 * pulse})`;
+    ctx.beginPath(); ctx.roundRect(ex - pw * 0.38, ey - ph * 0.86, pw * 0.76, ph * 0.86, pw * 0.38); ctx.fill();
+    ctx.strokeStyle = "#34d399"; ctx.lineWidth = Math.max(2, 2.2 * sx);
+    ctx.beginPath(); ctx.roundRect(ex - pw / 2, ey - ph, pw, ph, pw / 2); ctx.stroke();
+
+    // 5. Crisp High-DPI Neon Crew Troopers (identical to Android mobile!)
+    ctx.lineCap = "round";
     for (const c of crew) {
       if (c.act === "SAVED" || c.act === "DEAD") continue;
-      const col = c.bomb >= 0 ? "#fb7185" : c.act === "BLOCKING" ? "#f472b6" : c.act === "BUILDING" ? "#fbbf24" : (c.act === "DIGGING" || c.act === "BASHING" || c.act === "MINING") ? "#34d399" : "#22d3ee";
+      const px = c.x * sx, py = c.y * sy;
+      const col = c.bomb >= 0 ? "#fb7185" : c.act === "BLOCKING" ? "#f472b6" : c.act === "BUILDING" ? "#fbbf24" : (c.act === "DIGGING" || c.act === "BASHING" || c.act === "MINING") ? "#34d399" : c.climber ? "#c084fc" : "#22d3ee";
+
+      // Soft neon aura
+      ctx.fillStyle = col + "33";
+      ctx.beginPath(); ctx.arc(px, py - 5 * sy, 7 * sx, 0, Math.PI * 2); ctx.fill();
+
+      // Glowing magenta parachute + cyan shroud lines (Sky Turret style!)
       if (c.act === "FLOATING") {
-        ctx.fillStyle = "#f472b6";
-        ctx.beginPath(); ctx.arc(c.x, c.y - 14, 6, Math.PI, 0); ctx.fill();
+        const cy = py - 14 * sy, cr = 6.8 * sx;
+        ctx.fillStyle = "rgba(244, 114, 182, 0.32)";
+        ctx.beginPath(); ctx.ellipse(px, cy, cr, cr * 0.72, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#f472b6"; ctx.lineWidth = Math.max(1.6, 1.3 * sx);
+        ctx.beginPath(); ctx.ellipse(px, cy, cr, cr * 0.72, 0, Math.PI, 0); ctx.stroke();
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.8)"; ctx.lineWidth = Math.max(1, 0.8 * sx);
+        ctx.beginPath();
+        ctx.moveTo(px - cr * 0.75, cy); ctx.lineTo(px, py - 7.5 * sy);
+        ctx.moveTo(px + cr * 0.75, cy); ctx.lineTo(px, py - 7.5 * sy);
+        ctx.stroke();
       }
-      ctx.strokeStyle = col; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(c.x, c.y - 7); ctx.lineTo(c.x, c.y - 3); ctx.stroke();
-      const s = c.act === "WALKING" ? Math.sin(c.anim) * 2 : 1;
-      ctx.beginPath(); ctx.moveTo(c.x, c.y - 3); ctx.lineTo(c.x - s, c.y); ctx.moveTo(c.x, c.y - 3); ctx.lineTo(c.x + s, c.y); ctx.stroke();
+
+      const stride = (c.act === "WALKING" || c.act === "CLIMBING") ? Math.sin(c.anim) * 2.2 * sx : 0;
+      const hipY = py - 3.5 * sy, shY = py - 7.5 * sy;
+
+      // Legs
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, 1.5 * sx);
+      ctx.beginPath();
+      ctx.moveTo(px, hipY); ctx.lineTo(px - stride, py);
+      ctx.moveTo(px, hipY); ctx.lineTo(px + stride, py);
+      ctx.stroke();
+
+      // Torso
+      ctx.lineWidth = Math.max(2, 2.0 * sx);
+      ctx.beginPath(); ctx.moveTo(px, shY); ctx.lineTo(px, hipY); ctx.stroke();
+
+      // Arms
+      if (c.act === "BLOCKING") {
+        ctx.strokeStyle = "#f472b6"; ctx.lineWidth = Math.max(1.6, 1.7 * sx);
+        ctx.beginPath(); ctx.moveTo(px - 4.5 * sx, shY + sy); ctx.lineTo(px + 4.5 * sx, shY + sy); ctx.stroke();
+      } else if (c.act === "BUILDING" || c.act === "BASHING" || c.act === "MINING" || c.act === "DIGGING") {
+        const swing = Math.sin(c.anim * 2) * 2 * sy;
+        ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = Math.max(1.5, 1.4 * sx);
+        ctx.beginPath(); ctx.moveTo(px, shY + sy); ctx.lineTo(px + c.dir * 4 * sx, shY + sy + swing); ctx.stroke();
+      } else {
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.3, 1.3 * sx);
+        ctx.beginPath(); ctx.moveTo(px, shY + sy); ctx.lineTo(px + c.dir * 2.6 * sx, shY + 2.5 * sy); ctx.stroke();
+      }
+
+      // Glowing helmet head
       ctx.fillStyle = "#f8fafc";
-      ctx.beginPath(); ctx.arc(c.x, c.y - 9.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, py - 9.8 * sy, 2.3 * sx, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 0.9 * sx);
+      ctx.stroke();
+
+      // Bomber countdown ring
+      if (c.bomb >= 0) {
+        const pr = (3.5 + Math.sin(c.anim * 3) * 1.2) * sx;
+        ctx.strokeStyle = "#fb7185"; ctx.lineWidth = Math.max(1.2, 1.3 * sx);
+        ctx.beginPath(); ctx.arc(px, py - 15 * sy, pr, 0, Math.PI * 2); ctx.stroke();
+      }
     }
+
+    // 6. Particles
     for (const p of particles) {
       ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+      ctx.beginPath(); ctx.arc(p.x * sx, p.y * sy, 1.8 * sx, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
   }
 
   canvas.addEventListener("pointerdown", e => {
     const r = canvas.getBoundingClientRect();
-    const scale = Math.min(r.width / W, r.height / H);
-    const ox = (r.width - W * scale) / 2, oy = (r.height - H * scale) / 2;
-    const wx = (e.clientX - r.left - ox) / scale;
-    const wy = (e.clientY - r.top - oy) / scale;
+    const wx = (e.clientX - r.left - viewRect.ox) / viewRect.sx;
+    const wy = (e.clientY - r.top - viewRect.oy) / viewRect.sy;
     assignAt(wx, wy);
   });
 

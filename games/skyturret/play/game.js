@@ -272,9 +272,61 @@
     ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(0, H - 24); ctx.lineTo(W, H - 24); ctx.stroke();
 
-    ctx.fillStyle = "#fb7185";
-    for (let i = 0; i < landedLeft; i++) ctx.fillRect(W / 2 - 72 - i * 18, H - 38, 10, 14);
-    for (let i = 0; i < landedRight; i++) ctx.fillRect(W / 2 + 62 + i * 18, H - 38, 10, 14);
+    function drawNeonTrooper(x, footY, trooperH, color, withChute) {
+      const headR = trooperH * 0.16;
+      const headY = footY - trooperH * 0.84;
+      const shoulderY = footY - trooperH * 0.64;
+      const hipY = footY - trooperH * 0.34;
+      const armHalf = trooperH * 0.24;
+      const legHalf = trooperH * 0.18;
+
+      ctx.save();
+      ctx.lineCap = "round";
+      if (withChute) {
+        const canopyY = footY - trooperH * 1.45;
+        const cw = trooperH * 1.25;
+        const ch = trooperH * 0.9;
+        ctx.fillStyle = "rgba(244, 114, 182, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(x, canopyY, cw * 0.5, ch * 0.5, 0, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(x, canopyY, cw * 0.5, ch * 0.5, 0, Math.PI, 0);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.75)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - cw * 0.44, canopyY); ctx.lineTo(x, shoulderY);
+        ctx.moveTo(x + cw * 0.44, canopyY); ctx.lineTo(x, shoulderY);
+        ctx.stroke();
+      }
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x, headY + headR); ctx.lineTo(x, hipY);
+      ctx.stroke();
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(x - armHalf, shoulderY); ctx.lineTo(x + armHalf, shoulderY);
+      ctx.moveTo(x, hipY); ctx.lineTo(x - legHalf, footY);
+      ctx.moveTo(x, hipY); ctx.lineTo(x + legHalf, footY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const landedColorLeft = landedLeft >= 3 ? "#fb7185" : "#f472b6";
+    const landedColorRight = landedRight >= 3 ? "#fb7185" : "#f472b6";
+    for (let i = 0; i < landedLeft; i++) drawNeonTrooper(W / 2 - 68 - i * 20, H - 24, 26, landedColorLeft, false);
+    for (let i = 0; i < landedRight; i++) drawNeonTrooper(W / 2 + 68 + i * 20, H - 24, 26, landedColorRight, false);
 
     // Craft
     for (const c of craft) {
@@ -290,14 +342,9 @@
     ctx.fillStyle = "#fbbf24";
     for (const bm of bombs) { ctx.beginPath(); ctx.arc(bm.x, bm.y, 7, 0, Math.PI * 2); ctx.fill(); }
 
-    // Paratroopers
+    // Paratroopers (Android neon stick-figure + glowing magenta chute)
     for (const t of troopers) {
-      if (t.chute) {
-        ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(t.x, t.y - 14, 13, Math.PI, 0); ctx.stroke();
-      }
-      ctx.fillStyle = "#fb7185";
-      ctx.fillRect(t.x - 4, t.y - 6, 8, 12);
+      drawNeonTrooper(t.x, t.y + 8, 26, t.chute ? "#34d399" : "#f472b6", t.chute);
     }
 
     // Tracer bullets

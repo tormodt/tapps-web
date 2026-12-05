@@ -372,16 +372,41 @@
   }
 
   function drawFrogAt(x, y, s) {
+    const r = 13.5 * s;
+    const rad = (frog.dir || 0) * Math.PI / 180;
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(s, s);
-    if (!retroMode) { ctx.shadowColor = "#34d399"; ctx.shadowBlur = 12; }
+    ctx.rotate(rad);
+
+    // Soft neon green aura (Android FroggerRendererNeon style)
+    ctx.fillStyle = "rgba(52, 211, 153, 0.24)";
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2); ctx.fill();
+
+    // 4 rounded neon green legs
     ctx.fillStyle = "#34d399";
-    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#064e3b";
-    ctx.fillRect(-12, -10, 5, 8); ctx.fillRect(7, -10, 5, 8);
-    ctx.fillStyle = "#fef08a";
-    ctx.fillRect(-6, -8, 4, 4); ctx.fillRect(2, -8, 4, 4);
+    ctx.beginPath(); ctx.roundRect(-r * 1.12, r * 0.12, r * 0.52, r * 0.72, 5); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(r * 0.60, r * 0.12, r * 0.52, r * 0.72, 5); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-r * 1.05, -r * 0.62, r * 0.46, r * 0.52, 4); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(r * 0.59, -r * 0.62, r * 0.46, r * 0.52, 4); ctx.fill();
+
+    // Main emerald body + glowing neon green outline
+    ctx.fillStyle = "#0e4d16";
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.78, r * 0.88, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Inner cyan spine stripe
+    ctx.fillStyle = "rgba(34, 211, 238, 0.45)";
+    ctx.beginPath(); ctx.ellipse(0, r * 0.08, r * 0.34, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Golden eyes + dark pupils
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.62, r * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.62, r * 0.26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#060b18";
+    ctx.beginPath(); ctx.arc(-r * 0.42, -r * 0.68, r * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.68, r * 0.11, 0, Math.PI * 2); ctx.fill();
+
     ctx.restore();
   }
 
