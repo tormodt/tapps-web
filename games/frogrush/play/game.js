@@ -11,7 +11,7 @@
   const hudLvl = document.getElementById("hudLvl");
 
   const stage = document.getElementById("stage") || canvas.parentElement;
-  const COLS = 13, ROWS = 14, CELL = 40;
+  const COLS = 19, ROWS = 14, CELL = 40;
   const W = COLS * CELL, H = ROWS * CELL;
   let renderScale = 1;
 
@@ -62,7 +62,7 @@
   let bestScore = Number(localStorage.getItem("tapps_frogger_best") || 0);
   let state = "menu";
   let score = 0, lives = 3, level = 1, timeLeft = 45, maxRowReached = 12;
-  let frog = { x: 6 * CELL + CELL / 2, y: 12 * CELL + CELL / 2, row: 12, dir: 0 };
+  let frog = { x: 9 * CELL + CELL / 2, y: 12 * CELL + CELL / 2, row: 12, dir: 0 };
   let homes = [false, false, false, false, false];
   let frogsSavedTotal = 0;
   let flyHome = -1, flyTimer = 0;
@@ -70,33 +70,23 @@
   let particles = [];
   let flashMsg = "", flashTimer = 0;
 
-  const HOME_COLS = [1, 3.5, 6, 8.5, 11];
+  const HOME_COLS = [1.5, 5.25, 9, 12.75, 16.5];
 
   function buildLanes() {
     // +5% cumulative speed for every frog brought across
     const spd = Math.pow(1.05, frogsSavedTotal);
+    // 14 rows: 0 HUD, 1 Homes, 2..6 River (5 lanes), 7 Safe Median, 8..12 Highway (5 lanes), 13 Start bank
     lanes = [
-      // River rows 2..6
-      { row: 2, type: "log", dir: 1, speed: 68 * spd, items: makeItems(3, 145, 220) },
-      { row: 3, type: "turtle", dir: -1, speed: 82 * spd, items: makeItems(4, 96, 155, true) },
-      { row: 4, type: "log", dir: 1, speed: 105 * spd, items: makeItems(2, 180, 290) },
-      { row: 5, type: "croc", dir: -1, speed: 74 * spd, items: makeItems(3, 120, 210) },
-      { row: 6, type: "turtle", dir: 1, speed: 65 * spd, items: makeItems(4, 100, 155, true) },
-      // Highway rows 8..12 (Wait: row 7 median, rows 8..11 highway, row 12 start -> let's use rows 1 home, 2..6 river, 7 median, 8..12 highway, 13 start!)
-    ];
-    // Actually let's use exact 14 rows:
-    // 0: HUD strip, 1: Homes, 2..6: River (5 lanes), 7: Safe Median, 8..12: Highway (5 lanes), 13: Start bank
-    lanes = [
-      { row: 2, type: "log", dir: 1, speed: 70 * spd, items: makeItems(3, 130, 200) },
-      { row: 3, type: "turtle", dir: -1, speed: 84 * spd, items: makeItems(4, 92, 155, true) },
-      { row: 4, type: "log", dir: 1, speed: 108 * spd, items: makeItems(2, 165, 280) },
-      { row: 5, type: "croc", dir: -1, speed: 78 * spd, items: makeItems(3, 118, 210) },
-      { row: 6, type: "turtle", dir: 1, speed: 66 * spd, items: makeItems(4, 96, 155, true) },
-      { row: 8, type: "truck", dir: -1, speed: 72 * spd, items: makeItems(2, 110, 260), color: "#f97316" },
-      { row: 9, type: "racer", dir: 1, speed: 145 * spd, items: makeItems(2, 58, 260), color: "#fb7185" },
-      { row: 10, type: "car", dir: -1, speed: 94 * spd, items: makeItems(3, 62, 185), color: "#38bdf8" },
-      { row: 11, type: "dozer", dir: 1, speed: 62 * spd, items: makeItems(3, 74, 185), color: "#fbbf24" },
-      { row: 12, type: "car", dir: -1, speed: 86 * spd, items: makeItems(3, 56, 175), color: "#c084fc" },
+      { row: 2, type: "log", dir: 1, speed: 74 * spd, items: makeItems(4, 138, 210) },
+      { row: 3, type: "turtle", dir: -1, speed: 88 * spd, items: makeItems(5, 96, 165, true) },
+      { row: 4, type: "log", dir: 1, speed: 112 * spd, items: makeItems(3, 175, 275) },
+      { row: 5, type: "croc", dir: -1, speed: 82 * spd, items: makeItems(4, 122, 215) },
+      { row: 6, type: "turtle", dir: 1, speed: 70 * spd, items: makeItems(5, 100, 165, true) },
+      { row: 8, type: "truck", dir: -1, speed: 76 * spd, items: makeItems(3, 114, 265), color: "#f97316" },
+      { row: 9, type: "racer", dir: 1, speed: 152 * spd, items: makeItems(3, 60, 265), color: "#fb7185" },
+      { row: 10, type: "car", dir: -1, speed: 98 * spd, items: makeItems(4, 64, 195), color: "#38bdf8" },
+      { row: 11, type: "dozer", dir: 1, speed: 66 * spd, items: makeItems(4, 76, 195), color: "#fbbf24" },
+      { row: 12, type: "car", dir: -1, speed: 90 * spd, items: makeItems(4, 58, 190), color: "#c084fc" },
     ];
   }
 
@@ -109,7 +99,7 @@
   }
 
   function resetFrog() {
-    frog = { x: 6 * CELL + CELL / 2, y: 13 * CELL + CELL / 2, row: 13, dir: 0 };
+    frog = { x: 9 * CELL + CELL / 2, y: 13 * CELL + CELL / 2, row: 13, dir: 0 };
     maxRowReached = 13;
     timeLeft = 45;
   }

@@ -325,6 +325,9 @@
   }
   resizeHiDpi();
   window.addEventListener("resize", resizeHiDpi);
+  if (typeof ResizeObserver !== "undefined" && document.getElementById("stage")) {
+    new ResizeObserver(resizeHiDpi).observe(document.getElementById("stage"));
+  }
 
   const STARS = Array.from({ length: 46 }, (_, i) => ({
     x: ((i * 73) % 100) / 100,

@@ -827,6 +827,9 @@ function resizeCanvas() {
   canvas.height = canvas.clientHeight || window.innerHeight;
 }
 window.addEventListener('resize', resizeCanvas);
+if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+  new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+}
 resizeCanvas();
 
 function render() {

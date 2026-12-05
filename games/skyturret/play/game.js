@@ -19,6 +19,7 @@
     canvas.width = W; canvas.height = H;
   }
   window.addEventListener("resize", resize);
+  if (typeof ResizeObserver !== "undefined" && canvas.parentElement) new ResizeObserver(resize).observe(canvas.parentElement);
   resize();
 
   let mode3D = false, muted = false, audioCtx = null;
