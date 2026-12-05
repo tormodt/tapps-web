@@ -80,11 +80,18 @@
     return Math.cos(x * 0.0042) * amp * 0.0042 - Math.sin(x * 0.0018) * (amp * 0.45) * 0.0018;
   }
 
+  const JUMP_VEL = 480;
+  const JUMP_GRAV = 900;
+  const JUMP_PEAK_H = (JUMP_VEL * JUMP_VEL) / (2 * JUMP_GRAV); // ~128px exact parabola peak
+
   function spawnCoinsAhead(fromX, toX) {
-    for (let cx = fromX; cx < toX; cx += 420) {
-      for (let i = 0; i < 5; i++) {
-        const px = cx + i * 38;
-        coins.push({ x: px, y: terrainY(px) - 70 - Math.sin((i / 4) * Math.PI) * 80, taken: false });
+    const arcSpan = 320; // Matches horizontal distance of a standard jump
+    const samples = [0.14, 0.32, 0.5, 0.68, 0.86];
+    for (let cx = fromX; cx < toX; cx += 520) {
+      for (const u of samples) {
+        const px = cx + u * arcSpan;
+        const arcOffset = 4 * (JUMP_PEAK_H - 4) * u * (1 - u);
+        coins.push({ x: px, y: terrainY(px) - 18 - arcOffset, taken: false });
       }
     }
   }
@@ -211,8 +218,8 @@
       beatTimer = Math.max(0.26, 0.47 - player.vx * 0.00025);
     }
 
-    const grav = holding ? 1450 : 680;
-    player.vy += grav * dt;
+    // Consistent jump gravity so the jump parabola matches the coin arcs cleanly
+    player.vy += JUMP_GRAV * dt;
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
@@ -262,7 +269,7 @@
 
     // Coins
     for (const c of coins) {
-      if (!c.taken && Math.hypot(player.x - c.x, player.y - c.y) < 34) {
+      if (!c.taken && Math.hypot(player.x - c.x, player.y - c.y) < 38) {
         c.taken = true;
         unbanked += 25;
         tone(760, 0.06, "sine", 0.06);
@@ -358,8 +365,24 @@
     ctx.globalAlpha = 1;
   }
 
-  // Controls
-  canvas.addEventListener("pointerdown", () => { if (state === "playing") holding = true; });
+  // Controls: jump immediately on press (keydown / pointerdown), hold in air to flip
+  function triggerJump() {
+    if (state !== "playing") return;
+    if (player.grounded) {
+      const slope = terrainSlope(player.x);
+      player.vy = Math.min(0, slope * player.vx * 0.45) - JUMP_VEL;
+      player.grounded = false;
+      player.y -= 2;
+      tone(440, 0.08, "triangle", 0.06);
+    }
+  }
+
+  canvas.addEventListener("pointerdown", () => {
+    if (state === "playing") {
+      triggerJump();
+      holding = true;
+    }
+  });
   window.addEventListener("pointerup", () => { holding = false; });
   window.addEventListener("blur", () => { holding = false; });
 
@@ -374,6 +397,7 @@
       e.preventDefault();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (state === "playing") {
+        if (!e.repeat) triggerJump();
         holding = true;
       } else if (state === "menu" && (e.code === "Space" || e.key === " ")) {
         startRun();
@@ -386,11 +410,6 @@
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if (isActionKey(e)) {
       e.preventDefault();
-      if (state === "playing" && holding && player.grounded) {
-        // Crisp upward pop when releasing Spacebar on a hill crest
-        player.vy = Math.min(player.vy, -240);
-        player.grounded = false;
-      }
       holding = false;
     }
   }, { passive: false });
