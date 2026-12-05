@@ -3,6 +3,17 @@
   const AIR = 0, DIRT = 1, STEEL = 2, BRIDGE = 3, HAZARD = 4;
   const SKILLS = ["CLIMBER","FLOATER","BOMBER","BLOCKER","BUILDER","BASHER","MINER","DIGGER"];
   const LABELS = { CLIMBER:"CLIMB", FLOATER:"FLOAT", BOMBER:"BOMB", BLOCKER:"BLOCK", BUILDER:"BUILD", BASHER:"BASH", MINER:"MINE", DIGGER:"DIG" };
+  const COLORS = { CLIMBER:"#c084fc", FLOATER:"#f472b6", BOMBER:"#fb7185", BLOCKER:"#f472b6", BUILDER:"#fbbf24", BASHER:"#22d3ee", MINER:"#fbbf24", DIGGER:"#34d399" };
+  const ICONS = {
+    CLIMBER: `<svg viewBox="0 0 24 24"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/><path d="M19 4v16"/></svg>`,
+    FLOATER: `<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0Z"/><path d="M6 12l6 8 6-8"/><circle cx="12" cy="20" r="1.5"/></svg>`,
+    BOMBER: `<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="6"/><path d="M15 9l3-3"/><path d="M19 4l1 1M20 7h1M17 3v1"/></svg>`,
+    BLOCKER: `<svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.5"/><path d="M4 12h16"/><path d="M12 9v7"/><path d="M9 20l3-4 3 4"/></svg>`,
+    BUILDER: `<svg viewBox="0 0 24 24"><path d="M3 19h5v-4h5v-4h5V7h3"/></svg>`,
+    BASHER: `<svg viewBox="0 0 24 24"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg>`,
+    MINER: `<svg viewBox="0 0 24 24"><path d="M5 5l14 14"/><path d="M19 11v8h-8"/></svg>`,
+    DIGGER: `<svg viewBox="0 0 24 24"><path d="M12 4v15"/><path d="M6 13l6 6 6-6"/></svg>`
+  };
 
   const LEVELS = [
     { title:"JUST DIG!", total:12, req:8, time:150, sx:95, sy:26, ex:220, ey:148, rate:1.6,
@@ -95,7 +106,8 @@
     for (const s of SKILLS) {
       const b = document.createElement("button");
       b.className = "skill-btn" + (selectedSkill === s ? " selected" : "");
-      b.innerHTML = `<span class="name">${LABELS[s]}</span><span class="cnt">${counts[s] || 0}</span>`;
+      b.style.setProperty("--accent", COLORS[s]);
+      b.innerHTML = `${ICONS[s]}<span class="name">${LABELS[s]}</span><span class="cnt">${counts[s] || 0}</span>`;
       b.onclick = () => { selectedSkill = s; renderSkillbar(); };
       skillbar.appendChild(b);
     }
@@ -314,27 +326,60 @@
   resizeHiDpi();
   window.addEventListener("resize", resizeHiDpi);
 
+  const STARS = Array.from({ length: 46 }, (_, i) => ({
+    x: ((i * 73) % 100) / 100,
+    y: ((i * 41) % 62) / 100,
+    r: 0.7 + (i % 3) * 0.55,
+    p: i * 0.7
+  }));
+  const SKYLINE = [
+    [0.02, 0.08, 0.24], [0.11, 0.07, 0.34], [0.19, 0.09, 0.20], [0.30, 0.06, 0.38],
+    [0.38, 0.10, 0.26], [0.51, 0.07, 0.42], [0.60, 0.09, 0.28], [0.71, 0.08, 0.36],
+    [0.81, 0.07, 0.25], [0.90, 0.08, 0.32]
+  ];
+  let hoverWorld = null;
+
   function draw() {
     const cw = canvas.width / Math.min(window.devicePixelRatio || 1, 2);
     const ch = canvas.height / Math.min(window.devicePixelRatio || 1, 2);
     const { ox, oy, sw, sh, sx, sy } = viewRect;
 
-    // 1. High-DPI gradient background + cyber grid
+    // 1. Rich Cyberpunk Starfield + Distant Skyline + Neon Grid
     const bg = ctx.createLinearGradient(0, 0, 0, ch);
-    bg.addColorStop(0, "#040914"); bg.addColorStop(0.5, "#091326"); bg.addColorStop(1, "#060b18");
+    bg.addColorStop(0, "#030712"); bg.addColorStop(0.55, "#0a1328"); bg.addColorStop(1, "#0d081d");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
 
     ctx.save();
     ctx.translate(ox, oy);
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
+
+    // Twinkling stars
+    for (const st of STARS) {
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tick * 0.05 + st.p));
+      ctx.fillStyle = `rgba(226, 232, 240, ${a})`;
+      ctx.beginPath(); ctx.arc(st.x * sw, st.y * sh, st.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Distant glowing neon skyline silhouettes
+    for (const [bx, bw, bh] of SKYLINE) {
+      const rx = bx * sw, rw = bw * sw, rh = bh * sh, ry = sh - rh;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+
+    // Subtle cyber grid
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.05)";
     ctx.lineWidth = 1;
     for (let i = 1; i < 16; i++) { ctx.beginPath(); ctx.moveTo((sw / 16) * i, 0); ctx.lineTo((sw / 16) * i, sh); ctx.stroke(); }
     for (let j = 1; j < 9; j++) { ctx.beginPath(); ctx.moveTo(0, (sh / 9) * j); ctx.lineTo(sw, (sh / 9) * j); ctx.stroke(); }
 
-    // 2. Destructible terrain offscreen -> scaled crisply
+    // 2. Stratified Destructible Terrain
     const data = imgData.data;
     for (let y = 0; y < H; y++) {
-      const gridY = (y % 12 === 0);
+      const gridY = (y % 10 === 0);
+      const strata = ((y >> 2) & 1) === 0;
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         const m = terrain[y * W + x];
@@ -342,17 +387,24 @@
           data[i] = 0; data[i + 1] = 0; data[i + 2] = 0; data[i + 3] = 0;
         } else if (m === DIRT) {
           const top = y > 0 && terrain[(y - 1) * W + x] === AIR;
-          if (top) { data[i] = 34; data[i + 1] = 211; data[i + 2] = 238; data[i + 3] = 255; }
-          else if (gridY || x % 12 === 0) { data[i] = 30; data[i + 1] = 58; data[i + 2] = 95; data[i + 3] = 255; }
-          else { data[i] = 15; data[i + 1] = 33; data[i + 2] = 59; data[i + 3] = 255; }
+          const subTop = y > 1 && terrain[(y - 2) * W + x] === AIR;
+          if (top) { data[i] = 56; data[i + 1] = 232; data[i + 2] = 250; data[i + 3] = 255; }
+          else if (subTop) { data[i] = 14; data[i + 1] = 116; data[i + 2] = 144; data[i + 3] = 255; }
+          else if (gridY || x % 14 === 0) { data[i] = 30; data[i + 1] = 58; data[i + 2] = 95; data[i + 3] = 255; }
+          else if (strata) { data[i] = 18; data[i + 1] = 38; data[i + 2] = 68; data[i + 3] = 255; }
+          else { data[i] = 12; data[i + 1] = 28; data[i + 2] = 52; data[i + 3] = 255; }
         } else if (m === STEEL) {
           const b = (x % 8 === 0 || y % 8 === 0);
-          data[i] = b ? 100 : 30; data[i + 1] = b ? 116 : 41; data[i + 2] = b ? 139 : 59; data[i + 3] = 255;
+          const rivet = (x % 8 === 4 && y % 8 === 4);
+          if (rivet) { data[i] = 148; data[i + 1] = 163; data[i + 2] = 184; data[i + 3] = 255; }
+          else if (b) { data[i] = 100; data[i + 1] = 116; data[i + 2] = 139; data[i + 3] = 255; }
+          else { data[i] = 30; data[i + 1] = 41; data[i + 2] = 59; data[i + 3] = 255; }
         } else if (m === BRIDGE) {
-          data[i] = 251; data[i + 1] = 191; data[i + 2] = 36; data[i + 3] = 255;
+          const hi = (y & 1) === 0;
+          data[i] = 251; data[i + 1] = hi ? 210 : 165; data[i + 2] = hi ? 60 : 20; data[i + 3] = 255;
         } else if (m === HAZARD) {
           const w = ((x + tick) >> 2) & 1;
-          data[i] = 251; data[i + 1] = w ? 113 : 146; data[i + 2] = w ? 133 : 60; data[i + 3] = 255;
+          data[i] = 251; data[i + 1] = w ? 113 : 160; data[i + 2] = w ? 133 : 60; data[i + 3] = 255;
         }
       }
     }
@@ -362,22 +414,46 @@
     ctx.imageSmoothingEnabled = true;
 
     const lvl = LEVELS[levelIdx];
-    // 3. Spawn hatch (crisp vector)
-    const hx = lvl.sx * sx, hy = (lvl.sy - 6) * sy, hw = 24 * sx, hh = 8 * sy;
-    ctx.fillStyle = "#22d3ee";
-    ctx.beginPath(); ctx.roundRect(hx - hw / 2, hy, hw, hh, 3 * sx); ctx.fill();
-    ctx.fillStyle = "#060b18";
-    ctx.fillRect(hx - hw * 0.35, hy + hh * 0.3, hw * 0.7, hh * 0.7);
+    // 3. Glowing Drop-Pod Spawn Hatch + Tractor Beam
+    const hx = lvl.sx * sx, hy = (lvl.sy - 6) * sy, hw = 26 * sx, hh = 8 * sy;
+    const beamGrad = ctx.createLinearGradient(0, hy + hh, 0, hy + hh + 24 * sy);
+    beamGrad.addColorStop(0, "rgba(34, 211, 238, 0.28)");
+    beamGrad.addColorStop(1, "rgba(34, 211, 238, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(hx - hw * 0.34, hy + hh, hw * 0.68, 24 * sy);
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = Math.max(1.8, 1.8 * sx);
+    ctx.beginPath(); ctx.roundRect(hx - hw / 2, hy, hw, hh, 3 * sx); ctx.fill(); ctx.stroke();
 
-    // 4. Exit portal (glowing neon arch)
-    const ex = lvl.ex * sx, ey = lvl.ey * sy, pw = 16 * sx, ph = 20 * sy;
+    // 4. Swirling Neon Vortex Exit Portal
+    const ex = lvl.ex * sx, ey = lvl.ey * sy, pw = 18 * sx, ph = 22 * sy;
     const pulse = 0.75 + 0.25 * Math.sin(tick * 0.14);
     ctx.fillStyle = `rgba(52, 211, 153, ${0.22 * pulse})`;
-    ctx.beginPath(); ctx.arc(ex, ey - ph * 0.5, 18 * sx, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = `rgba(52, 211, 153, ${0.35 * pulse})`;
+    ctx.beginPath(); ctx.arc(ex, ey - ph * 0.5, 22 * sx, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(52, 211, 153, ${0.38 * pulse})`;
     ctx.beginPath(); ctx.roundRect(ex - pw * 0.38, ey - ph * 0.86, pw * 0.76, ph * 0.86, pw * 0.38); ctx.fill();
     ctx.strokeStyle = "#34d399"; ctx.lineWidth = Math.max(2, 2.2 * sx);
     ctx.beginPath(); ctx.roundRect(ex - pw / 2, ey - ph, pw, ph, pw / 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(167, 243, 208, 0.8)"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(ex, ey - ph * 0.45, (4 + 2 * pulse) * sx, tick * 0.1, tick * 0.1 + 4.4); ctx.stroke();
+
+    // 5. Hover target reticle on closest crew trooper
+    let hovered = null;
+    if (hoverWorld && state === "playing") {
+      let bestD = 22;
+      for (const c of crew) {
+        if (c.act === "SAVED" || c.act === "DEAD") continue;
+        const d = Math.hypot(c.x - hoverWorld.x, (c.y - 6) - hoverWorld.y);
+        if (d < bestD) { bestD = d; hovered = c; }
+      }
+    }
+    if (hovered) {
+      ctx.strokeStyle = COLORS[selectedSkill] || "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hovered.x * sx, (hovered.y - 6) * sy, 10 * sx, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // 5. Crisp High-DPI Neon Crew Troopers (identical to Android mobile!)
     ctx.lineCap = "round";
@@ -453,6 +529,14 @@
     ctx.restore();
   }
 
+  canvas.addEventListener("pointermove", e => {
+    const r = canvas.getBoundingClientRect();
+    hoverWorld = {
+      x: (e.clientX - r.left - viewRect.ox) / viewRect.sx,
+      y: (e.clientY - r.top - viewRect.oy) / viewRect.sy
+    };
+  });
+  canvas.addEventListener("pointerleave", () => { hoverWorld = null; });
   canvas.addEventListener("pointerdown", e => {
     const r = canvas.getBoundingClientRect();
     const wx = (e.clientX - r.left - viewRect.ox) / viewRect.sx;

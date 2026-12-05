@@ -361,12 +361,39 @@
   // Controls
   canvas.addEventListener("pointerdown", () => { if (state === "playing") holding = true; });
   window.addEventListener("pointerup", () => { holding = false; });
-  window.addEventListener("keydown", e => {
-    if (e.code === "Space" || e.key === "ArrowDown") { e.preventDefault(); if (state === "playing") holding = true; }
-  });
-  window.addEventListener("keyup", e => {
-    if (e.code === "Space" || e.key === "ArrowDown") holding = false;
-  });
+  window.addEventListener("blur", () => { holding = false; });
+
+  function isActionKey(e) {
+    return e.code === "Space" || e.key === " " || e.key === "Spacebar" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.code === "KeyW" || e.code === "KeyS";
+  }
+
+  document.addEventListener("keydown", e => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (isActionKey(e)) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (state === "playing") {
+        holding = true;
+      } else if (state === "menu" && (e.code === "Space" || e.key === " ")) {
+        startRun();
+      }
+    }
+  }, { passive: false });
+
+  document.addEventListener("keyup", e => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (isActionKey(e)) {
+      e.preventDefault();
+      if (state === "playing" && holding && player.grounded) {
+        // Crisp upward pop when releasing Spacebar on a hill crest
+        player.vy = Math.min(player.vy, -240);
+        player.grounded = false;
+      }
+      holding = false;
+    }
+  }, { passive: false });
 
   document.querySelectorAll("#cityChips .chip").forEach(ch => {
     ch.addEventListener("click", () => {
