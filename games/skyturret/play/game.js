@@ -162,17 +162,22 @@
           c.dropTimer = 1.8 + Math.random() * 1.4;
           troopers.push({ x: c.x, y: c.y + 12, vy: 44 + wave * 3.5, chute: true });
         }
-      } else if (c.type === "jet" && !c.dropped && Math.abs(c.x - W / 2) < 120) {
+      } else if (c.type === "jet" && !c.dropped && Math.abs(c.x - W / 2) < W * 0.36) {
         c.dropped = true;
-        bombs.push({ x: c.x, y: c.y + 10, vx: (W / 2 - c.x) * 0.65, vy: 120 + wave * 14 });
+        const bx = c.x, by = c.y + 10;
+        const tx = W / 2, ty = H - 42;
+        const dx = tx - bx, dy = ty - by;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        const speed = 215 + Math.min(130, wave * 15);
+        bombs.push({ x: bx, y: by, vx: (dx / dist) * speed, vy: (dy / dist) * speed });
       }
     }
     craft = craft.filter(c => c.x > -90 && c.x < W + 90);
 
-    // Update bombs
+    // Update bombs (locked dead-center onto turret — guaranteed hit unless shot down)
     for (const b of bombs) {
-      b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 60 * dt;
-      if (Math.hypot(b.x - W / 2, b.y - (H - 42)) < 36) {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (Math.hypot(b.x - W / 2, b.y - (H - 42)) < 34) {
         gameOver("Direct hit from a bomber jet!");
         return;
       }
@@ -414,10 +419,11 @@
       ctx.restore();
     }
 
-    // Aerodynamic Glowing Neon Bombs
+    // Aerodynamic Glowing Neon Bombs (pointed directly along trajectory toward turret)
     for (const bm of bombs) {
       ctx.save();
       ctx.translate(bm.x, bm.y);
+      ctx.rotate(Math.atan2(bm.vy, bm.vx) - Math.PI / 2);
       ctx.shadowColor = "#fb7185"; ctx.shadowBlur = 10;
       ctx.fillStyle = "#fb7185";
       ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(5, -9); ctx.lineTo(0, -3); ctx.closePath(); ctx.fill();
