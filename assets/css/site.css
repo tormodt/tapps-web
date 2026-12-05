@@ -233,8 +233,14 @@ a {
   border-color: var(--border-strong);
 }
 
+.icon-btn:disabled,
 .icon-btn[aria-disabled="true"] {
-  cursor: default;
+  opacity: 0.34;
+  cursor: not-allowed;
+  pointer-events: none;
+  filter: grayscale(1);
+  background: #14171d;
+  border-color: rgba(255, 255, 255, 0.06);
 }
 
 /* Privacy & Info Panel */
