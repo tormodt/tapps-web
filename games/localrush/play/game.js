@@ -314,16 +314,18 @@
       emitBurst(nextCheckpointX, barTopY, "#fbbf24", 24);
       tone(780, 0.14, "triangle", 0.1);
       boostCharge = 1.0;
+      boostGlowTimer = Math.max(boostGlowTimer, 0.8);
 
       if (zoneIdx >= zones.length - 1) {
         finishRun("finished");
         return;
       }
-      state = "checkpoint";
-      holding = false;
-      cpText.textContent = `Cleared ${zones[zoneIdx + 1]} bar! Unbanked: ${Math.floor(unbanked * mult)} pts. Bank now or push for ${mult + 1}x?`;
-      btnPush.textContent = `🔥 PUSH FOR ${mult + 1}X!`;
-      cpOverlay.classList.remove("hidden");
+      // Seamless checkpoint breakthrough — never stop gameplay for popups!
+      zoneIdx++;
+      mult++;
+      unbanked += 200;
+      nextCheckpointX += 2700;
+      addPopup(player.x, player.y - 46, `CLEAR! ${zones[zoneIdx].toUpperCase()} • ${mult}x 🔥`, "#fbbf24");
     }
 
     particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
