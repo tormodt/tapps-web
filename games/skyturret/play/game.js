@@ -245,13 +245,41 @@
     particles = particles.filter(p => p.life > 0);
   }
 
+  const STARS = Array.from({ length: 55 }, (_, i) => ({
+    x: ((i * 83) % 100) / 100,
+    y: ((i * 47) % 78) / 100,
+    r: 0.8 + (i % 3) * 0.6,
+    p: i * 0.9
+  }));
+  let animTick = 0;
+
   function draw() {
+    animTick += 0.16;
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, mode3D ? "#040714" : "#0b0718");
-    grad.addColorStop(1, mode3D ? "#131c3a" : "#1f1238");
+    grad.addColorStop(0, "#030712");
+    grad.addColorStop(0.65, "#0b1124");
+    grad.addColorStop(1, "#140c29");
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // 3D naval horizon grid
+    // Twinkling stars
+    for (const s of STARS) {
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(animTick * 0.4 + s.p));
+      ctx.fillStyle = `rgba(226, 232, 240, ${a})`;
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Concentric Android neon radar arcs from turret pivot
+    ctx.save();
+    for (const rf of [0.24, 0.46, 0.68]) {
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.09)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(W / 2, H - 52, W * rf, Math.PI, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3D naval horizon grid (when toggled)
     if (mode3D) {
       ctx.strokeStyle = "rgba(34, 211, 238, 0.18)";
       ctx.lineWidth = 1;
@@ -259,18 +287,20 @@
         const y = H - 110 + i * 16;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       }
-      // AA reticle
-      const rx = W / 2 + Math.cos(angle) * 210, ry = H - 48 + Math.sin(angle) * 210;
+      const rx = W / 2 + Math.cos(angle) * 210, ry = H - 52 + Math.sin(angle) * 210;
       ctx.strokeStyle = "rgba(34, 211, 238, 0.65)"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(rx, ry, 18, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(rx - 26, ry); ctx.lineTo(rx + 26, ry); ctx.moveTo(rx, ry - 26); ctx.lineTo(rx, ry + 26); ctx.stroke();
     }
 
-    // Ground & landed troopers
-    ctx.fillStyle = "#140e29";
+    // Neon Ground Deck
+    ctx.fillStyle = "#0b1224";
     ctx.fillRect(0, H - 24, W, 24);
-    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 3;
+    ctx.save();
+    ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(0, H - 24); ctx.lineTo(W, H - 24); ctx.stroke();
+    ctx.restore();
 
     function drawNeonTrooper(x, footY, trooperH, color, withChute) {
       const headR = trooperH * 0.16;
@@ -328,19 +358,74 @@
     for (let i = 0; i < landedLeft; i++) drawNeonTrooper(W / 2 - 68 - i * 20, H - 24, 26, landedColorLeft, false);
     for (let i = 0; i < landedRight; i++) drawNeonTrooper(W / 2 + 68 + i * 20, H - 24, 26, landedColorRight, false);
 
-    // Craft
+    // Detailed Neon Helicopters & Delta-Wing Fighter Jets (Android style)
     for (const c of craft) {
-      ctx.fillStyle = c.type === "jet" ? "#22d3ee" : "#c084fc";
-      ctx.fillRect(c.x - 24, c.y - 8, 48, 14);
-      if (c.type === "heli") {
+      const dir = c.vx >= 0 ? 1 : -1;
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(dir, 1);
+      if (c.type === "jet") {
+        // Afterburner flame
+        const flame = 12 + Math.sin(animTick * 4) * 5;
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath(); ctx.moveTo(-24, -3); ctx.lineTo(-24 - flame, 0); ctx.lineTo(-24, 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#fde68a";
+        ctx.beginPath(); ctx.moveTo(-24, -1.5); ctx.lineTo(-24 - flame * 0.55, 0); ctx.lineTo(-24, 1.5); ctx.closePath(); ctx.fill();
+
+        // Sleek swept delta wing jet body
+        ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
+        ctx.fillStyle = "#0e2a47";
+        ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(30, 1);
+        ctx.lineTo(8, -6);
+        ctx.lineTo(-14, -12);
+        ctx.lineTo(-22, -4);
+        ctx.lineTo(-24, 3);
+        ctx.lineTo(14, 5);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Glowing gold cockpit canopy
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath(); ctx.ellipse(10, -2.5, 7, 2.8, 0.1, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Neon Military Helicopter
+        ctx.shadowColor = "#c084fc"; ctx.shadowBlur = 9;
+        // Tail boom & tail rotor
+        ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-10, -1); ctx.lineTo(-32, -4); ctx.stroke();
+        ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-32, -10); ctx.lineTo(-32, 2); ctx.stroke();
+        // Landing skids
+        ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-12, 11); ctx.lineTo(14, 11); ctx.moveTo(-6, 6); ctx.lineTo(-6, 11); ctx.moveTo(6, 6); ctx.lineTo(6, 11); ctx.stroke();
+        // Rounded fuselage
+        ctx.fillStyle = "#2a1247";
+        ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-14, -7, 30, 14, 7); ctx.fill(); ctx.stroke();
+        // Cyan cockpit glass
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath(); ctx.roundRect(4, -5, 10, 6, 3); ctx.fill();
+        // Spinning main rotor
+        const rLen = 20 + Math.abs(Math.sin(animTick * 5)) * 12;
         ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(c.x - 28, c.y - 12); ctx.lineTo(c.x + 28, c.y - 12); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(0, -12); ctx.moveTo(-rLen, -12); ctx.lineTo(rLen, -12); ctx.stroke();
       }
+      ctx.restore();
     }
 
-    // Bombs
-    ctx.fillStyle = "#fbbf24";
-    for (const bm of bombs) { ctx.beginPath(); ctx.arc(bm.x, bm.y, 7, 0, Math.PI * 2); ctx.fill(); }
+    // Aerodynamic Glowing Neon Bombs
+    for (const bm of bombs) {
+      ctx.save();
+      ctx.translate(bm.x, bm.y);
+      ctx.shadowColor = "#fb7185"; ctx.shadowBlur = 10;
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(5, -9); ctx.lineTo(0, -3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath(); ctx.ellipse(0, 1, 5.5, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.restore();
+    }
 
     // Paratroopers (Android neon stick-figure + glowing magenta chute)
     for (const t of troopers) {
@@ -356,21 +441,37 @@
       ctx.stroke();
     }
 
-    // Turret / 3D barrel
+    // Layered Glowing Neon Barrel (Android TurretRenderer2D style)
+    const barrelLen = (mode3D ? 58 : 48) - recoil * 8;
     ctx.save();
-    ctx.translate(W / 2, H - 48);
+    ctx.translate(W / 2, H - 52);
     ctx.rotate(angle);
-    ctx.fillStyle = "#22d3ee";
-    ctx.fillRect(8 - recoil * 8, mode3D ? -7 : -4, mode3D ? 56 : 40, mode3D ? 14 : 8);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.32)"; ctx.lineWidth = 18;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(barrelLen, 0); ctx.stroke();
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(barrelLen, 0); ctx.stroke();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(barrelLen, 0); ctx.stroke();
     if (muzzle > 0) {
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath(); ctx.arc(mode3D ? 68 : 50, 0, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(251, 191, 36, 0.85)";
+      ctx.beginPath(); ctx.arc(barrelLen + 4, 0, 14 * (muzzle / 0.08), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
 
-    ctx.fillStyle = "#6d28d9";
-    ctx.beginPath(); ctx.arc(W / 2, H - 42, 24, Math.PI, 0); ctx.fill();
-    ctx.fillRect(W / 2 - 28, H - 42, 56, 18);
+    // Armored Neon Turret Tower & Dome
+    ctx.save();
+    ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 12;
+    ctx.fillStyle = "#16213e";
+    ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(W / 2, H - 48, 22, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath(); ctx.roundRect(W / 2 - 32, H - 48, 64, 24, 4); ctx.fill(); ctx.stroke();
+    // Glowing armor core bar
+    ctx.fillStyle = "#34d399";
+    ctx.fillRect(W / 2 - 14, H - 40, 28, 5);
+    ctx.restore();
 
     particles.forEach(p => {
       ctx.globalAlpha = Math.max(0, p.life * 2);

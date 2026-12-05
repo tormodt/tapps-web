@@ -266,87 +266,191 @@
   function draw() {
     ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    // Background bands
-    ctx.fillStyle = retroMode ? "#000033" : "#071a26";
+    const nowSec = performance.now() / 1000;
+    // Background bands (rich neon river, median, highway, start bank)
+    const riverGrad = ctx.createLinearGradient(0, CELL, 0, 7 * CELL);
+    riverGrad.addColorStop(0, "#041624"); riverGrad.addColorStop(1, "#08293b");
+    ctx.fillStyle = riverGrad;
     ctx.fillRect(0, 0, W, 7 * CELL);
-    ctx.fillStyle = retroMode ? "#004400" : "#0f2e24";
-    ctx.fillRect(0, 0, W, 2 * CELL);
-    ctx.fillStyle = retroMode ? "#4b1d78" : "#152538";
-    ctx.fillRect(0, 7 * CELL, W, CELL);
-    ctx.fillStyle = retroMode ? "#111111" : "#111827";
-    ctx.fillRect(0, 8 * CELL, W, 5 * CELL);
-    ctx.fillStyle = retroMode ? "#4b1d78" : "#132923";
-    ctx.fillRect(0, 13 * CELL, W, CELL);
 
-    // Road dashed lines
-    ctx.strokeStyle = retroMode ? "#555" : "rgba(52, 211, 153, 0.2)";
+    // Animated shimmering river wave lines
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.14)";
+    ctx.lineWidth = 1.4;
+    for (let r = 2; r <= 6; r++) {
+      const wy = r * CELL + CELL * 0.5;
+      const shift = ((nowSec * 22 * (r % 2 === 0 ? 1 : -1)) % 48);
+      for (let wx = -48; wx < W + 48; wx += 48) {
+        ctx.beginPath();
+        ctx.moveTo(wx + shift, wy);
+        ctx.quadraticCurveTo(wx + shift + 12, wy - 3, wx + shift + 24, wy);
+        ctx.stroke();
+      }
+    }
+
+    // Top green bank (row 1)
+    ctx.fillStyle = "#0a2a1e";
+    ctx.fillRect(0, 0, W, 2 * CELL);
+
+    // Safe median strip (row 7) with neon cyan rails
+    ctx.fillStyle = "#102136";
+    ctx.fillRect(0, 7 * CELL, W, CELL);
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 7 * CELL); ctx.lineTo(W, 7 * CELL); ctx.moveTo(0, 8 * CELL); ctx.lineTo(W, 8 * CELL); ctx.stroke();
+
+    // Dark neon highway (rows 8..12)
+    ctx.fillStyle = "#0b101d";
+    ctx.fillRect(0, 8 * CELL, W, 5 * CELL);
+
+    // Start bank (row 13) with neon green border
+    ctx.fillStyle = "#0d2620";
+    ctx.fillRect(0, 13 * CELL, W, CELL);
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, 13 * CELL); ctx.lineTo(W, 13 * CELL); ctx.stroke();
+
+    // Road dashed lane dividers
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([14, 14]);
     for (let r = 9; r <= 12; r++) {
       ctx.beginPath(); ctx.moveTo(0, r * CELL); ctx.lineTo(W, r * CELL); ctx.stroke();
     }
     ctx.setLineDash([]);
 
-    // Top HUD strip (lives + timer bar)
-    ctx.fillStyle = "#050c0a";
+    // Top HUD strip (lives as mini neon frogs + glowing timer bar)
+    ctx.fillStyle = "#050b14";
     ctx.fillRect(0, 0, W, CELL);
     for (let i = 0; i < lives; i++) {
-      ctx.fillStyle = "#34d399";
-      ctx.beginPath(); ctx.arc(20 + i * 24, 20, 8, 0, Math.PI * 2); ctx.fill();
+      drawFrogAt(22 + i * 26, 20, 0.48);
     }
     const pct = Math.max(0, timeLeft / 45);
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(W - 190, 12, 174, 16);
-    ctx.fillStyle = pct < 0.25 ? "#fb7185" : "#fbbf24";
-    ctx.fillRect(W - 190, 12, 174 * pct, 16);
+    ctx.beginPath(); ctx.roundRect(W - 190, 12, 174, 16, 8); ctx.fill();
+    ctx.fillStyle = pct < 0.25 ? "#fb7185" : pct < 0.5 ? "#fbbf24" : "#34d399";
+    ctx.beginPath(); ctx.roundRect(W - 190, 12, Math.max(4, 174 * pct), 16, 8); ctx.fill();
 
-    // Home bays (row 1)
+    // Home bays (row 1) — glowing arched emerald alcoves
     HOME_COLS.forEach((col, i) => {
       const bx = col * CELL;
-      ctx.fillStyle = retroMode ? "#000055" : "#07212b";
-      ctx.fillRect(bx, CELL + 4, CELL, CELL - 8);
+      ctx.fillStyle = "#06202a";
+      ctx.strokeStyle = homes[i] ? "#34d399" : "rgba(52, 211, 153, 0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(bx + 2, CELL + 4, CELL - 4, CELL - 8, 10); ctx.fill(); ctx.stroke();
       if (homes[i]) {
-        drawFrogAt(bx + CELL / 2, CELL + CELL / 2, 0.8);
+        drawFrogAt(bx + CELL / 2, CELL + CELL / 2, 0.78);
       } else if (flyHome === i) {
+        const fx = bx + CELL / 2 + Math.sin(nowSec * 12) * 3;
+        const fy = CELL + CELL / 2 + Math.cos(nowSec * 14) * 2;
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.beginPath(); ctx.ellipse(fx - 5, fy - 3, 4, 2, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(fx + 5, fy - 3, 4, 2, 0.4, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fbbf24";
-        ctx.beginPath(); ctx.arc(bx + CELL / 2, CELL + CELL / 2, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx, fy, 4.5, 0, Math.PI * 2); ctx.fill();
       }
     });
 
-    // Lanes
+    // Lanes (Detailed Android Neon Logs, Turtles, Crocs & 5 Vehicle Types)
     for (const lane of lanes) {
       const y = lane.row * CELL;
       for (const it of lane.items) {
         if (lane.type === "log") {
-          ctx.fillStyle = retroMode ? "#92400e" : "#78350f";
-          ctx.fillRect(it.x, y + 6, it.w, CELL - 12);
-          if (!retroMode) {
-            ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2;
-            ctx.strokeRect(it.x, y + 6, it.w, CELL - 12);
-          }
+          ctx.save();
+          ctx.fillStyle = "#451a03";
+          ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(it.x, y + 6, it.w, CELL - 12, 12); ctx.fill(); ctx.stroke();
+          // Bark grain streaks
+          ctx.strokeStyle = "rgba(251, 191, 36, 0.35)"; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(it.x + 14, y + 14); ctx.lineTo(it.x + it.w * 0.45, y + 14);
+          ctx.moveTo(it.x + it.w * 0.55, y + CELL - 14); ctx.lineTo(it.x + it.w - 14, y + CELL - 14);
+          ctx.stroke();
+          ctx.restore();
         } else if (lane.type === "turtle") {
-          const sub = it.canDive && Math.sin(it.divePhase) < -0.68;
-          ctx.globalAlpha = sub ? 0.22 : 1;
-          ctx.fillStyle = retroMode ? "#ef4444" : "#10b981";
+          const diveVal = it.canDive ? Math.sin(it.divePhase) : 1;
+          const sub = it.canDive && diveVal < -0.68;
+          const warn = it.canDive && diveVal < -0.3 && !sub;
           const shells = Math.max(2, Math.floor(it.w / 32));
           for (let s = 0; s < shells; s++) {
-            ctx.beginPath();
-            ctx.arc(it.x + 16 + s * 32, y + CELL / 2, 12, 0, Math.PI * 2);
-            ctx.fill();
+            const tx = it.x + 16 + s * 32, ty = y + CELL / 2;
+            if (sub || warn) {
+              ctx.strokeStyle = "rgba(34, 211, 238, 0.55)"; ctx.lineWidth = 1.4;
+              ctx.beginPath(); ctx.arc(tx, ty, 13 + Math.sin(nowSec * 8 + s) * 2, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.save();
+            ctx.globalAlpha = sub ? 0.18 : warn ? 0.58 : 1;
+            // Flippers + head
+            ctx.fillStyle = "#34d399";
+            ctx.beginPath(); ctx.arc(tx + lane.dir * 12, ty, 4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(tx - 8, ty - 13, 5, 4); ctx.fillRect(tx + 3, ty - 13, 5, 4);
+            ctx.fillRect(tx - 8, ty + 9, 5, 4); ctx.fillRect(tx + 3, ty + 9, 5, 4);
+            // Shell
+            ctx.fillStyle = "#065f46"; ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(tx, ty, 11, 9.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "rgba(34, 211, 238, 0.35)";
+            ctx.beginPath(); ctx.ellipse(tx, ty, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
           }
-          ctx.globalAlpha = 1;
         } else if (lane.type === "croc") {
-          ctx.fillStyle = "#16a34a";
-          ctx.fillRect(it.x, y + 8, it.w, CELL - 16);
-          ctx.fillStyle = "#fb7185";
-          const mx = lane.dir < 0 ? it.x : it.x + it.w - 22;
-          ctx.fillRect(mx, y + 10, 22, CELL - 20);
-        } else {
-          ctx.fillStyle = lane.color;
-          ctx.fillRect(it.x, y + 6, it.w, CELL - 12);
+          ctx.save();
+          // Armored neon crocodile body
+          ctx.fillStyle = "#064e3b"; ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(it.x + 2, y + 8, it.w - 4, CELL - 16, 10); ctx.fill(); ctx.stroke();
+          // Back ridges
+          ctx.fillStyle = "#34d399";
+          for (let rx = it.x + 14; rx < it.x + it.w - 28; rx += 14) {
+            ctx.fillRect(rx, y + CELL / 2 - 3, 6, 6);
+          }
+          // Snapping head & teeth
+          const headX = lane.dir < 0 ? it.x : it.x + it.w - 24;
+          ctx.fillStyle = "#be123c";
+          ctx.beginPath(); ctx.roundRect(headX, y + 10, 24, CELL - 20, 6); ctx.fill();
           ctx.fillStyle = "#fef08a";
-          const hx = lane.dir > 0 ? it.x + it.w - 6 : it.x;
-          ctx.fillRect(hx, y + 10, 6, 7);
-          ctx.fillRect(hx, y + CELL - 17, 6, 7);
+          const eyeX = lane.dir < 0 ? headX + 16 : headX + 6;
+          ctx.beginPath(); ctx.arc(eyeX, y + 13, 2.5, 0, Math.PI * 2); ctx.arc(eyeX, y + CELL - 13, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        } else {
+          // Detailed Neon Vehicles (truck, racer, dozer, car)
+          ctx.save();
+          const padY = 6, vh = CELL - padY * 2;
+          const movingRight = lane.dir > 0;
+          ctx.shadowColor = lane.color; ctx.shadowBlur = 8;
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = lane.color; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.roundRect(it.x, y + padY, it.w, vh, lane.type === "racer" ? 10 : 6); ctx.fill(); ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          if (lane.type === "truck") {
+            const cabX = movingRight ? it.x + it.w - 24 : it.x + 2;
+            const trX = movingRight ? it.x + 4 : it.x + 28;
+            ctx.fillStyle = "rgba(249, 115, 22, 0.28)";
+            ctx.fillRect(trX, y + padY + 3, it.w - 32, vh - 6);
+            ctx.fillStyle = "#22d3ee";
+            ctx.fillRect(cabX + (movingRight ? 10 : 4), y + padY + 5, 10, vh - 10);
+          } else if (lane.type === "dozer") {
+            const bladeX = movingRight ? it.x + it.w - 7 : it.x;
+            ctx.fillStyle = "#fbbf24";
+            ctx.fillRect(bladeX, y + padY - 2, 7, vh + 4);
+            ctx.fillStyle = "rgba(251, 191, 36, 0.3)";
+            ctx.fillRect(it.x + 14, y + padY + 4, it.w - 28, vh - 8);
+          } else if (lane.type === "racer") {
+            ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+            ctx.fillRect(it.x + 6, y + CELL / 2 - 2, it.w - 12, 4);
+            ctx.fillStyle = "#e2e8f0";
+            ctx.beginPath(); ctx.ellipse(it.x + it.w * (movingRight ? 0.55 : 0.45), y + CELL / 2, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+          } else {
+            // Sedan / street car windshield
+            ctx.fillStyle = "rgba(34, 211, 238, 0.45)";
+            const wx = movingRight ? it.x + it.w * 0.52 : it.x + it.w * 0.22;
+            ctx.beginPath(); ctx.roundRect(wx, y + padY + 4, it.w * 0.26, vh - 8, 3); ctx.fill();
+          }
+
+          // Headlights (front) & taillights (rear)
+          const hx = movingRight ? it.x + it.w - 4 : it.x;
+          const tx = movingRight ? it.x : it.x + it.w - 4;
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(hx, y + padY + 3, 4, 5); ctx.fillRect(hx, y + CELL - padY - 8, 4, 5);
+          ctx.fillStyle = "#fb7185";
+          ctx.fillRect(tx, y + padY + 4, 4, 4); ctx.fillRect(tx, y + CELL - padY - 8, 4, 4);
+          ctx.restore();
         }
       }
     }
