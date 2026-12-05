@@ -12,13 +12,13 @@
   const hudLvl = document.getElementById("hudLvl");
   const hudLives = document.getElementById("hudLives");
 
-  const W = 960, H = 620;
+  const W = 1280, H = 680;
   canvas.width = W; canvas.height = H;
 
   function fitCanvas() {
-    const pad = 16;
+    const pad = 10;
     const aw = Math.max(280, stage.clientWidth - pad);
-    const ah = Math.max(220, stage.clientHeight - pad);
+    const ah = Math.max(200, stage.clientHeight - pad);
     const scale = Math.min(aw / W, ah / H);
     canvas.style.width = `${Math.floor(W * scale)}px`;
     canvas.style.height = `${Math.floor(H * scale)}px`;
@@ -77,13 +77,13 @@
   let level = 1;
   let lives = 3;
   let combo = 0;
-  let paddle = { x: W / 2, y: H - 46, w: 152, h: 18 };
+  let paddle = { x: W / 2, y: H - 46, w: 185, h: 18 };
   let timers = { expand: 0, laser: 0, laserCd: 0, catch: 0, fireball: 0, slow: 0, banner: 0, shake: 0 };
   let bricks = [], balls = [], capsules = [], lasers = [], sparks = [], popups = [];
   const keys = {};
 
   function baseSpeed() {
-    const s = Math.min(680, 420 + (level - 1) * 26);
+    const s = Math.min(760, 480 + (level - 1) * 28);
     return timers.slow > 0 ? s * 0.7 : s;
   }
 
@@ -106,12 +106,12 @@
     capsules = [];
     lasers = [];
     timers = { expand: 0, laser: 0, laserCd: 0, catch: 0, fireball: 0, slow: 0, banner: 0, shake: 0 };
-    paddle.w = 152;
+    paddle.w = 185;
     paddle.x = W / 2;
 
-    const cols = 10, padX = 28, gapX = 8, gapY = 7, topY = 48;
+    const cols = 10, padX = 32, gapX = 10, gapY = 8, topY = 52;
     const bw = (W - padX * 2 - gapX * (cols - 1)) / cols;
-    const bh = 28;
+    const bh = 32;
     bp.rows.forEach((rowStr, r) => {
       for (let c = 0; c < rowStr.length; c++) {
         const ch = rowStr[c];
@@ -222,7 +222,7 @@
     score += 100;
     popups.push({ x: paddle.x, y: paddle.y - 26, text: cap.type, life: 1.0, color: cap.color });
     burst(paddle.x, paddle.y, cap.color, 16);
-    if (cap.type === "EXPAND") { timers.expand = 14; paddle.w = 228; }
+    if (cap.type === "EXPAND") { timers.expand = 14; paddle.w = 275; }
     else if (cap.type === "LASER") { timers.laser = 12; }
     else if (cap.type === "CATCH") { timers.catch = 14; }
     else if (cap.type === "SLOW") { timers.slow = 10; }
@@ -244,13 +244,13 @@
     if (state !== "playing") return;
     if (timers.shake > 0) timers.shake = Math.max(0, timers.shake - dt * 3);
 
-    if (keys["ArrowLeft"] || keys["a"] || keys["A"]) paddle.x -= 640 * dt;
-    if (keys["ArrowRight"] || keys["d"] || keys["D"]) paddle.x += 640 * dt;
+    if (keys["ArrowLeft"] || keys["a"] || keys["A"]) paddle.x -= 780 * dt;
+    if (keys["ArrowRight"] || keys["d"] || keys["D"]) paddle.x += 780 * dt;
     paddle.x = Math.max(paddle.w / 2 + 10, Math.min(W - paddle.w / 2 - 10, paddle.x));
 
     if (timers.expand > 0) {
       timers.expand = Math.max(0, timers.expand - dt);
-      if (timers.expand === 0) paddle.w = 152;
+      if (timers.expand === 0) paddle.w = 185;
     }
     if (timers.laser > 0) {
       timers.laser = Math.max(0, timers.laser - dt);
@@ -376,7 +376,7 @@
       } else {
         sfx(240, 0.2, "square", 0.08, 100);
         timers.expand = timers.laser = timers.catch = timers.fireball = timers.slow = 0;
-        paddle.w = 152;
+        paddle.w = 185;
         spawnStuckBall();
       }
     }

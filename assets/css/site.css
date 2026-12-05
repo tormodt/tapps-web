@@ -35,9 +35,9 @@ a {
 
 .container {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 0 clamp(14px, 3vw, 28px);
+  padding: 0 20px;
 }
 
 /* Header */
@@ -111,7 +111,7 @@ a {
 }
 
 .hero p {
-  max-width: 780px;
+  max-width: 600px;
   color: var(--muted);
   font-size: 0.98rem;
 }
@@ -119,8 +119,8 @@ a {
 /* Game Hub Grid */
 .games-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
   padding: 0 0 64px;
 }
 
