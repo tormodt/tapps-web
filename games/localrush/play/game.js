@@ -64,9 +64,11 @@
   let city = "Askøy", zones = getZones("Askøy");
   let state = "menu";
   let holding = false;
-  let player = { x: 0, y: 0, vx: 260, vy: 0, rot: 0, airTime: 0, maxAir: 0, flips: 0, flipAcc: 0, grounded: true, maxKmh: 0 };
+  let player = { x: 0, y: 0, vx: 260, vy: 0, rot: 0, airTime: 0, maxAir: 0, flips: 0, flipAcc: 0, grounded: true, maxKmh: 0, coyoteTimer: 0, airJumpAvailable: true };
+  let boostCharge = 1.0, boostGlowTimer = 0, lastTapTime = 0;
   let score = 0, banked = 0, unbanked = 0, mult = 1, zoneIdx = 0;
   let nextCheckpointX = 2600;
+  const CHECKPOINT_BAR_HEIGHT = 110;
   let coins = [], particles = [], popups = [];
   let lastDiplomaUrl = "";
 
@@ -100,9 +102,10 @@
     city = cityInput.value.trim() || "Askøy";
     zones = getZones(city);
     zoneIdx = 0; score = 0; banked = 0; unbanked = 0; mult = 1;
+    boostCharge = 1.0; boostGlowTimer = 0; lastTapTime = 0;
     nextCheckpointX = 2600;
     coins = []; particles = []; popups = [];
-    player = { x: 100, y: terrainY(100) - 18, vx: 290, vy: 0, rot: 0, airTime: 0, maxAir: 0, flips: 0, flipAcc: 0, grounded: true, maxKmh: 0 };
+    player = { x: 100, y: terrainY(100) - 18, vx: 290, vy: 0, rot: 0, airTime: 0, maxAir: 0, flips: 0, flipAcc: 0, grounded: true, maxKmh: 0, coyoteTimer: 0.14, airJumpAvailable: true };
     spawnCoinsAhead(500, 4000);
     state = "playing";
     menuOverlay.classList.add("hidden");
@@ -122,6 +125,14 @@
 
   function addPopup(x, y, text, color = "#fde68a") {
     popups.push({ x, y, text, color, life: 1.0 });
+  }
+
+  function emitBurst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 70 + Math.random() * 210;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.55, color });
+    }
   }
 
   function finishRun(outcome) {
@@ -218,6 +229,11 @@
       beatTimer = Math.max(0.26, 0.47 - player.vx * 0.00025);
     }
 
+    // Continuous Rocket Boost recharge & timers (same as Android app)
+    boostCharge = Math.min(1.0, boostCharge + 0.40 * dt);
+    if (boostGlowTimer > 0) boostGlowTimer = Math.max(0, boostGlowTimer - dt);
+    if (player.coyoteTimer > 0) player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+
     // Consistent jump gravity so the jump parabola matches the coin arcs cleanly
     player.vy += JUMP_GRAV * dt;
     player.x += player.vx * dt;
@@ -229,24 +245,24 @@
     if (player.y >= ty) {
       const wasAir = !player.grounded && player.airTime > 0.35;
       player.y = ty;
-      if (wasAir) {
-        if (slope > 0.04) {
-          player.vx = Math.min(920, player.vx + 115);
-          unbanked += 120;
-          addPopup(player.x, player.y - 35, "SLOPE BOOST! 🔥", "#2dd4bf");
-          tone(660, 0.12, "sawtooth", 0.08);
-        } else if (slope < -0.18 && player.vy > 480) {
-          tone(110, 0.25, "sawtooth", 0.12);
-          finishRun("crashed");
-          return;
-        }
+      if (wasAir && slope > 0.04) {
+        player.vx = Math.min(960, player.vx + 130);
+        unbanked += 120;
+        boostGlowTimer = Math.max(boostGlowTimer, 0.7);
+        boostCharge = Math.min(1.0, boostCharge + 0.2);
+        emitBurst(player.x, player.y + 16, "#2dd4bf", 12);
+        addPopup(player.x, player.y - 35, "SLOPE BOOST! 🔥", "#2dd4bf");
+        tone(660, 0.12, "sawtooth", 0.08);
       }
+      // Never crash on landing — only crashing into the checkpoint bar/pole ends the run!
       player.grounded = true;
+      player.coyoteTimer = 0.14;
+      player.airJumpAvailable = true;
       player.airTime = 0;
       player.flipAcc = 0;
       player.rot = Math.atan(slope);
       const accel = holding ? (slope > 0 ? slope * 1200 + 220 : slope * 650) : slope * 480;
-      player.vx = Math.max(210, Math.min(920, player.vx + accel * dt - 18 * dt));
+      player.vx = Math.max(240, Math.min(960, player.vx + accel * dt - (boostGlowTimer > 0 ? 0 : 18 * dt)));
       player.vy = slope * player.vx;
       unbanked += player.vx * dt * 0.08;
     } else {
@@ -261,6 +277,9 @@
           player.flipAcc -= Math.PI * 2;
           player.flips++;
           unbanked += 150;
+          boostCharge = Math.min(1.0, boostCharge + 0.25);
+          boostGlowTimer = Math.max(boostGlowTimer, 0.55);
+          emitBurst(player.x, player.y, "#f472b6", 12);
           addPopup(player.x, player.y - 40, "360° FLIP +150!", "#f472b6");
           tone(880, 0.1, "square", 0.07);
         }
@@ -279,19 +298,36 @@
       spawnCoinsAhead(player.x + 1200, player.x + 3600);
     }
 
-    // Checkpoint Push Your Luck
-    if (player.x >= nextCheckpointX) {
+    // Checkpoint bar/pole collision: MUST jump over the bar — crashing into it is the ONLY death!
+    if (player.x + 16 >= nextCheckpointX - 6) {
+      const cpGroundY = terrainY(nextCheckpointX);
+      const barTopY = cpGroundY - CHECKPOINT_BAR_HEIGHT;
+      const clearedBar = (player.y + 16) <= (barTopY + 16);
+
+      if (!clearedBar) {
+        emitBurst(nextCheckpointX, cpGroundY - CHECKPOINT_BAR_HEIGHT * 0.5, "#ff6b57", 28);
+        tone(110, 0.28, "sawtooth", 0.13);
+        finishRun("crashed");
+        return;
+      }
+
+      emitBurst(nextCheckpointX, barTopY, "#fbbf24", 24);
+      tone(780, 0.14, "triangle", 0.1);
+      boostCharge = 1.0;
+
       if (zoneIdx >= zones.length - 1) {
         finishRun("finished");
         return;
       }
       state = "checkpoint";
       holding = false;
-      cpText.textContent = `Reached ${zones[zoneIdx + 1]}! Unbanked: ${Math.floor(unbanked * mult)} pts. Bank now or push for ${mult + 1}x?`;
+      cpText.textContent = `Cleared ${zones[zoneIdx + 1]} bar! Unbanked: ${Math.floor(unbanked * mult)} pts. Bank now or push for ${mult + 1}x?`;
       btnPush.textContent = `🔥 PUSH FOR ${mult + 1}X!`;
       cpOverlay.classList.remove("hidden");
     }
 
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
     popups.forEach(p => { p.y -= 42 * dt; p.life -= dt; });
     popups = popups.filter(p => p.life > 0);
     updateHud();
@@ -323,15 +359,29 @@
     }
     ctx.strokeStyle = "#2dd4bf"; ctx.lineWidth = 5; ctx.stroke();
 
-    // Checkpoint gate
+    // Checkpoint bar / pole (jump over it!)
     const gsx = nextCheckpointX - camX;
-    if (gsx > -40 && gsx < W + 40) {
+    if (gsx > -50 && gsx < W + 60) {
       const gy = terrainY(nextCheckpointX);
-      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.moveTo(gsx, gy); ctx.lineTo(gsx, gy - 120); ctx.stroke();
+      const topY = gy - CHECKPOINT_BAR_HEIGHT;
+      ctx.save();
+      ctx.shadowColor = "#ff6b57"; ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(gsx, gy); ctx.lineTo(gsx, topY); ctx.stroke();
       ctx.fillStyle = "#ff6b57";
-      ctx.beginPath(); ctx.arc(gsx, gy - 124, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(gsx, topY, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fde68a"; ctx.font = "900 13px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("JUMP OVER!", gsx, topY - 20);
+      ctx.restore();
     }
+
+    // Particles
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life * 1.8);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x - camX, p.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // Coins
     ctx.fillStyle = "#fbbf24";
@@ -347,13 +397,27 @@
     ctx.save();
     ctx.translate(px, player.y);
     ctx.rotate(player.rot);
-    ctx.shadowColor = holding ? "#ff6b57" : "#2dd4bf";
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = holding ? "#ff6b57" : "#2dd4bf";
+    const orbColor = boostGlowTimer > 0 ? "#ff6b57" : holding ? "#f59e0b" : "#2dd4bf";
+    ctx.shadowColor = orbColor;
+    ctx.shadowBlur = boostGlowTimer > 0 ? 28 : 18;
+    ctx.fillStyle = orbColor;
     ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.fillRect(4, -4, 9, 5);
     ctx.restore();
+
+    // Boost charge bar (top-left of canvas)
+    if (state === "playing") {
+      const bx = 18, by = 18, bw = 156, bh = 14;
+      ctx.fillStyle = "rgba(9, 16, 33, 0.78)";
+      ctx.strokeStyle = boostCharge >= 0.99 ? "#ff6b57" : "rgba(45, 212, 191, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = boostCharge >= 0.99 ? "#ff6b57" : "#2dd4bf";
+      ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, (bw - 4) * boostCharge, bh - 4, 5); ctx.fill();
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "800 11px system-ui"; ctx.textAlign = "left";
+      ctx.fillText(boostCharge >= 0.99 ? "🚀 BOOST READY (SHIFT / 2x TAP)" : "BOOST CHARGING...", bx, by + 29);
+    }
 
     // Popups
     ctx.textAlign = "center"; ctx.font = "900 18px system-ui";
@@ -365,15 +429,52 @@
     ctx.globalAlpha = 1;
   }
 
-  // Controls: jump immediately on press (keydown / pointerdown), hold in air to flip
+  // Controls: single press = Jump / Double Jump (Air Hop), double-tap or Shift/B = Rocket Boost!
+  function triggerRocketBoost() {
+    if (state !== "playing" || boostCharge < 0.99) return false;
+    boostCharge = 0;
+    boostGlowTimer = 1.05;
+    player.vx = Math.min(960, player.vx + 310);
+    if (player.grounded) {
+      player.grounded = false;
+      player.vy = -270;
+    } else {
+      player.vy = Math.min(player.vy, -195);
+    }
+    unbanked += 120;
+    emitBurst(player.x - 12, player.y, "#ff6b57", 20);
+    emitBurst(player.x - 12, player.y, "#fbbf24", 12);
+    addPopup(player.x, player.y - 42, "ROCKET BOOST! 🚀", "#ff6b57");
+    tone(520, 0.14, "sawtooth", 0.1);
+    return true;
+  }
+
   function triggerJump() {
     if (state !== "playing") return;
-    if (player.grounded) {
+    const now = performance.now();
+    const isDoubleTap = (now - lastTapTime) < 280;
+    lastTapTime = now;
+
+    if (player.grounded || player.coyoteTimer > 0) {
       const slope = terrainSlope(player.x);
       player.vy = Math.min(0, slope * player.vx * 0.45) - JUMP_VEL;
       player.grounded = false;
+      player.coyoteTimer = 0;
+      player.airJumpAvailable = true;
       player.y -= 2;
+      emitBurst(player.x, player.y + 16, "#2dd4bf", 8);
       tone(440, 0.08, "triangle", 0.06);
+    } else if (player.airJumpAvailable) {
+      player.airJumpAvailable = false;
+      player.vy = Math.min(player.vy * 0.2, 0) - 430;
+      emitBurst(player.x, player.y + 16, "#ffffff", 12);
+      addPopup(player.x, player.y - 34, "AIR HOP!", "#2dd4bf");
+      tone(620, 0.09, "triangle", 0.07);
+      if (isDoubleTap && boostCharge >= 0.99) {
+        triggerRocketBoost();
+      }
+    } else if (isDoubleTap) {
+      triggerRocketBoost();
     }
   }
 
@@ -390,9 +491,18 @@
     return e.code === "Space" || e.key === " " || e.key === "Spacebar" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.code === "KeyW" || e.code === "KeyS";
   }
 
+  function isBoostKey(e) {
+    return e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyB" || e.key === "ArrowRight";
+  }
+
   document.addEventListener("keydown", e => {
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
+    if (isBoostKey(e)) {
+      e.preventDefault();
+      if (state === "playing" && !e.repeat) triggerRocketBoost();
+      return;
+    }
     if (isActionKey(e)) {
       e.preventDefault();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
