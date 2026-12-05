@@ -1220,10 +1220,6 @@ function exitToMenu() {
 // ---------------- EVENT LISTENERS ----------------
 document.getElementById('btnPlay1P').onclick = () => startGame('SINGLE_AI');
 document.getElementById('btnPlay2P').onclick = () => startGame('TWO_PLAYER');
-document.getElementById('btnStyleToggle').onclick = () => {
-  retroStyle = !retroStyle;
-  document.getElementById('btnStyleToggle').textContent = retroStyle ? '90s RETRO' : 'NEON';
-};
 document.getElementById('btnPause').onclick = () => {
   if (!state) return;
   state.phase = state.phase === 'PAUSED' ? 'PLAYING' : 'PAUSED';
@@ -1278,7 +1274,6 @@ document.getElementById('btnCloseSettings').onclick = () => {
   sound.soundEnabled = settings.sound;
   sound.musicEnabled = settings.music;
   saveSettings();
-  document.getElementById('btnStyleToggle').textContent = retroStyle ? '90s RETRO' : 'NEON';
   document.getElementById('menuStylePill').textContent = retroStyle ? '90s RETRO' : 'NEON NIGHT OPS';
   hideOverlay('settingsOverlay');
 };
@@ -1302,10 +1297,6 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Period' || e.code === 'Slash') dropMine(2);
   } else if (e.code === 'KeyM') {
     dropMine(1);
-  }
-  if (e.code === 'KeyV') {
-    retroStyle = !retroStyle;
-    document.getElementById('btnStyleToggle').textContent = retroStyle ? '90s RETRO' : 'NEON';
   }
   if ((e.code === 'KeyP' || e.code === 'Escape') && (state.phase === 'PLAYING' || state.phase === 'PAUSED')) {
     state.phase = state.phase === 'PAUSED' ? 'PLAYING' : 'PAUSED';
@@ -1360,7 +1351,6 @@ document.getElementById('mineBtnP2').addEventListener('pointerdown', (e) => { e.
 // Init menu stats
 document.getElementById('menuBestPill').textContent = `REKORD: ${settings.best}`;
 document.getElementById('menuStylePill').textContent = retroStyle ? '90s RETRO' : 'NEON NIGHT OPS';
-document.getElementById('btnStyleToggle').textContent = retroStyle ? '90s RETRO' : 'NEON';
 
 // Main RAF Loop
 let lastTs = 0;

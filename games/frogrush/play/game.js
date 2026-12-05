@@ -5,7 +5,6 @@
   const ovTitle = document.getElementById("ovTitle");
   const ovDesc = document.getElementById("ovDesc");
   const btnStart = document.getElementById("btnStart");
-  const btnMode = document.getElementById("btnMode");
   const btnMute = document.getElementById("btnMute");
   const hudScore = document.getElementById("hudScore");
   const hudBest = document.getElementById("hudBest");
@@ -132,7 +131,6 @@
     hudScore.textContent = `SCORE ${score}`;
     hudBest.textContent = `BEST ${bestScore}`;
     hudLvl.textContent = `LVL ${level}`;
-    btnMode.textContent = retroMode ? "80s PIXEL" : "NEON";
   }
 
   function spawnBurst(x, y, color, count = 16) {
@@ -392,7 +390,6 @@
     else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") { e.preventDefault(); moveFrog(0, 1); }
     else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { e.preventDefault(); moveFrog(-1, 0); }
     else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { e.preventDefault(); moveFrog(1, 0); }
-    else if (e.key === "v" || e.key === "V") { retroMode = !retroMode; updateHud(); }
     else if (e.key === "Enter" && state !== "playing") startGame();
   });
 
@@ -417,7 +414,6 @@
   });
 
   btnStart.addEventListener("click", startGame);
-  btnMode.addEventListener("click", () => { retroMode = !retroMode; updateHud(); });
   btnMute.addEventListener("click", () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; });
 
   buildLanes();
