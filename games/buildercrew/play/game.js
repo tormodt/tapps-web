@@ -2,6 +2,7 @@
   const W = 320, H = 180;
   const AIR = 0, DIRT = 1, STEEL = 2, BRIDGE = 3, HAZARD = 4;
   const SKILLS = ["CLIMBER","FLOATER","BOMBER","BLOCKER","BUILDER","BASHER","MINER","DIGGER"];
+  const RELEASE_SKILLS = ["BOMBER","BUILDER","BASHER","MINER","DIGGER"];
   const LABELS = { CLIMBER:"CLIMB", FLOATER:"FLOAT", BOMBER:"BOMB", BLOCKER:"BLOCK", BUILDER:"BUILD", BASHER:"BASH", MINER:"MINE", DIGGER:"DIG" };
   const COLORS = { CLIMBER:"#c084fc", FLOATER:"#f472b6", BOMBER:"#fb7185", BLOCKER:"#f472b6", BUILDER:"#fbbf24", BASHER:"#22d3ee", MINER:"#fbbf24", DIGGER:"#34d399" };
   const ICONS = {
@@ -54,8 +55,15 @@
   let terrain = new Uint8Array(W * H);
   let crew = [], particles = [];
   let levelIdx = 0, score = 0, spawned = 0, saved = 0, spawnTimer = 0.5, timeLeft = 150;
-  let state = "menu", fastForward = false, muted = false, selectedSkill = "DIGGER";
+  let state = "menu", fastForward = false, muted = loadMuted(), selectedSkill = "DIGGER";
   let counts = {}, tick = 0, nextId = 1, audioCtx = null;
+
+  function loadMuted() {
+    try { return localStorage.getItem("buildercrew_muted") === "1"; } catch (_) { return false; }
+  }
+  function saveMuted(v) {
+    try { localStorage.setItem("buildercrew_muted", v ? "1" : "0"); } catch (_) {}
+  }
 
   function beep(freq, dur = 0.06, type = "square", vol = 0.07) {
     if (muted) return;
@@ -142,10 +150,10 @@
     else if (selectedSkill === "FLOATER" && !best.floater) { best.floater = true; ok = true; }
     else if (selectedSkill === "BOMBER" && best.bomb < 0) { best.bomb = 3.0; ok = true; }
     else if (selectedSkill === "BLOCKER" && best.act !== "BLOCKING" && best.act !== "FALLING") { best.act = "BLOCKING"; ok = true; }
-    else if (selectedSkill === "BUILDER" && best.act !== "BUILDING" && best.act !== "FALLING" && best.act !== "BLOCKING") { best.act = "BUILDING"; best.steps = 12; best.t = 0; ok = true; }
-    else if (selectedSkill === "BASHER" && best.act !== "BASHING" && best.act !== "FALLING" && best.act !== "BLOCKING") { best.act = "BASHING"; best.t = 0; ok = true; }
-    else if (selectedSkill === "MINER" && best.act !== "MINING" && best.act !== "FALLING" && best.act !== "BLOCKING") { best.act = "MINING"; best.t = 0; ok = true; }
-    else if (selectedSkill === "DIGGER" && best.act !== "DIGGING" && best.act !== "FALLING" && best.act !== "BLOCKING") { best.act = "DIGGING"; best.t = 0; ok = true; }
+    else if (selectedSkill === "BUILDER" && best.act !== "BUILDING" && best.act !== "FALLING") { best.act = "BUILDING"; best.steps = 12; best.t = 0; ok = true; }
+    else if (selectedSkill === "BASHER" && best.act !== "BASHING" && best.act !== "FALLING") { best.act = "BASHING"; best.t = 0; ok = true; }
+    else if (selectedSkill === "MINER" && best.act !== "MINING" && best.act !== "FALLING") { best.act = "MINING"; best.t = 0; ok = true; }
+    else if (selectedSkill === "DIGGER" && best.act !== "DIGGING" && best.act !== "FALLING") { best.act = "DIGGING"; best.t = 0; ok = true; }
     if (ok) {
       counts[selectedSkill]--;
       beep(780, 0.06);
@@ -284,8 +292,13 @@
 
     particles = particles.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; return p.life > 0; });
 
-    const active = crew.filter(c => c.act !== "SAVED" && c.act !== "DEAD").length;
-    if ((spawned >= lvl.total && active === 0) || timeLeft <= 0) {
+    const alive = crew.filter(c => c.act !== "SAVED" && c.act !== "DEAD");
+    const active = alive.length;
+    // Only blockers left and no skill that could release them (bomb/build/bash/mine/dig) -> level ends
+    const stuckBlockers = spawned >= lvl.total && active > 0 &&
+      alive.every(c => c.act === "BLOCKING" && c.bomb < 0) &&
+      !RELEASE_SKILLS.some(s => (counts[s] || 0) > 0);
+    if ((spawned >= lvl.total && active === 0) || stuckBlockers || timeLeft <= 0) {
       if (saved >= lvl.req) {
         score += Math.ceil(timeLeft) * 5 + saved * 50;
         state = "cleared";
@@ -329,12 +342,9 @@
     new ResizeObserver(resizeHiDpi).observe(document.getElementById("stage"));
   }
 
-  const STARS = Array.from({ length: 46 }, (_, i) => ({
-    x: ((i * 73) % 100) / 100,
-    y: ((i * 41) % 62) / 100,
-    r: 0.7 + (i % 3) * 0.55,
-    p: i * 0.7
-  }));
+  function starCount(cw, ch, sw, sh) {
+    return Math.max(46, Math.min(160, Math.round(46 * (cw * ch) / Math.max(1, sw * sh))));
+  }
   const SKYLINE = [
     [0.02, 0.08, 0.24], [0.11, 0.07, 0.34], [0.19, 0.09, 0.20], [0.30, 0.06, 0.38],
     [0.38, 0.10, 0.26], [0.51, 0.07, 0.42], [0.60, 0.09, 0.28], [0.71, 0.08, 0.36],
@@ -352,31 +362,42 @@
     bg.addColorStop(0, "#030712"); bg.addColorStop(0.55, "#0a1328"); bg.addColorStop(1, "#0d081d");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
 
-    ctx.save();
-    ctx.translate(ox, oy);
-
-    // Twinkling stars
-    for (const st of STARS) {
-      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tick * 0.05 + st.p));
+    // Background spans the whole stage (no empty bands on wide/tall screens); sized in world units
+    for (let i = 0; i < starCount(cw, ch, sw, sh); i++) {
+      const hx = ((i * 7349 + 113) % 1000) / 1000, hy = ((i * 4271 + 577) % 1000) / 1000;
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tick * 0.05 + i * 0.7));
       ctx.fillStyle = `rgba(226, 232, 240, ${a})`;
-      ctx.beginPath(); ctx.arc(st.x * sw, st.y * sh, st.r, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx * cw, hy * (oy + sh * 0.62), (0.45 + (i % 3) * 0.22) * sx, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Distant glowing neon skyline silhouettes
-    for (const [bx, bw, bh] of SKYLINE) {
-      const rx = bx * sw, rw = bw * sw, rh = bh * sh, ry = sh - rh;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-      ctx.fillRect(rx, ry, rw, rh);
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.14)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rx, ry, rw, rh);
+    // Distant neon skyline, tiled across the full width and anchored to the world floor
+    const floorY = oy + sh;
+    for (let tileX = ox - sw * Math.ceil(ox / sw); tileX < cw; tileX += sw) {
+      for (const [bx, bw, bh] of SKYLINE) {
+        const rx = tileX + bx * sw, rw = bw * sw, rh = bh * sh, ry = floorY - rh;
+        if (rx > cw || rx + rw < 0) continue;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.14)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
+    }
+    if (floorY < ch) {
+      const gg = ctx.createLinearGradient(0, floorY, 0, ch);
+      gg.addColorStop(0, "#0b1222"); gg.addColorStop(1, "#05080f");
+      ctx.fillStyle = gg; ctx.fillRect(0, floorY, cw, ch - floorY);
     }
 
-    // Subtle cyber grid
+    // Subtle cyber grid aligned to the world origin
     ctx.strokeStyle = "rgba(34, 211, 238, 0.05)";
     ctx.lineWidth = 1;
-    for (let i = 1; i < 16; i++) { ctx.beginPath(); ctx.moveTo((sw / 16) * i, 0); ctx.lineTo((sw / 16) * i, sh); ctx.stroke(); }
-    for (let j = 1; j < 9; j++) { ctx.beginPath(); ctx.moveTo(0, (sh / 9) * j); ctx.lineTo(sw, (sh / 9) * j); ctx.stroke(); }
+    const gstep = 20 * sx;
+    for (let gx = ox % gstep; gx < cw; gx += gstep) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch); ctx.stroke(); }
+    for (let gy = oy % gstep; gy < ch; gy += gstep) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(cw, gy); ctx.stroke(); }
+
+    ctx.save();
+    ctx.translate(ox, oy);
 
     // 2. Stratified Destructible Terrain
     const data = imgData.data;
@@ -469,7 +490,7 @@
       ctx.fillStyle = col + "33";
       ctx.beginPath(); ctx.arc(px, py - 5 * sy, 7 * sx, 0, Math.PI * 2); ctx.fill();
 
-      // Glowing magenta parachute + cyan shroud lines (Sky Turret style!)
+      // Glowing magenta parachute + cyan shroud lines 
       if (c.act === "FLOATING") {
         const cy = py - 14 * sy, cr = 6.8 * sx;
         ctx.fillStyle = "rgba(244, 114, 182, 0.32)";
@@ -553,7 +574,18 @@
   };
   btnFF.onclick = () => { fastForward = !fastForward; btnFF.classList.toggle("active", fastForward); };
   btnRestart.onclick = () => loadLevel(levelIdx);
-  btnMute.onclick = () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; };
+  function syncMuteButton() {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    btnMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+    btnMute.title = muted ? "Sound off" : "Sound on";
+  }
+  btnMute.onclick = () => {
+    muted = !muted;
+    saveMuted(muted);
+    if (muted && audioCtx && audioCtx.state === "running") { try { audioCtx.suspend(); } catch (_) {} }
+    syncMuteButton();
+  };
+  syncMuteButton();
 
   let last = 0;
   function loop(ts) {

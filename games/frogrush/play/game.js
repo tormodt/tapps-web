@@ -37,7 +37,9 @@
   }
 
   let retroMode = false;
-  let muted = false;
+  // Persisted Sound on/off (mutes all WebAudio sound effects and melodies)
+  const MUTE_KEY = "tapps_frogrush_muted";
+  let muted = localStorage.getItem(MUTE_KEY) === "1";
   let audioCtx = null;
 
   function beep(freq, dur = 0.08, type = "square", vol = 0.08, delay = 0) {
@@ -67,14 +69,18 @@
   let frogsSavedTotal = 0;
   let flyHome = -1, flyTimer = 0;
   let lanes = [];
+  let changers = []; // lane-changing motorcycles (road) and speedboats (river)
   let particles = [];
   let flashMsg = "", flashTimer = 0;
 
   const HOME_COLS = [1.5, 5.25, 9, 12.75, 16.5];
 
+  const FROGS_PER_SPEED_STEP = 5;
+  const SPEED_STEP = 1.10;
+
   function buildLanes() {
-    // +5% cumulative speed for every frog brought across
-    const spd = Math.pow(1.05, frogsSavedTotal);
+    // +10% cumulative speed on all moving parts for every 5 frogs brought across
+    const spd = Math.pow(SPEED_STEP, Math.floor(frogsSavedTotal / FROGS_PER_SPEED_STEP));
     // 14 rows: 0 HUD, 1 Homes, 2..6 River (5 lanes), 7 Safe Median, 8..12 Highway (5 lanes), 13 Start bank
     lanes = [
       { row: 2, type: "log", dir: 1, speed: 74 * spd, items: makeItems(4, 138, 210) },
@@ -88,6 +94,48 @@
       { row: 11, type: "dozer", dir: 1, speed: 66 * spd, items: makeItems(4, 76, 195), color: "#fbbf24" },
       { row: 12, type: "car", dir: -1, speed: 90 * spd, items: makeItems(4, 58, 190), color: "#c084fc" },
     ];
+    // Motorcycles (road rows 8..12) and dangerous speedboats (river rows 2..6) swerve to an
+    // adjacent lane of the same kind when they reach the middle of the screen.
+    changers = [
+      makeChanger("moto", 10, 1, 128 * spd, 30, 8, 12),
+      makeChanger("boat", 4, -1, 122 * spd, 52, 2, 6),
+    ];
+    if (level >= 2) changers.push(makeChanger("boat", 3, 1, 136 * spd, 52, 2, 6));
+    if (level >= 3) changers.push(makeChanger("moto", 9, -1, 140 * spd, 30, 8, 12));
+  }
+
+  function makeChanger(kind, row, dir, speed, w, minRow, maxRow) {
+    const x = dir > 0 ? -w - Math.random() * 160 : W + Math.random() * 160;
+    return { kind, row, homeRow: row, y: row, targetRow: -1, switched: false, dir, speed, w, x, minRow, maxRow };
+  }
+
+  function updateChangers(dt) {
+    const LANE_SPEED = 2.4; // rows per second while swerving
+    for (const c of changers) {
+      c.x += c.dir * c.speed * dt;
+      const wrapped = (c.dir > 0 && c.x > W + 60) || (c.dir < 0 && c.x + c.w < -60);
+      if (wrapped) {
+        c.x = c.dir > 0 ? -c.w - 60 : W + 60;
+        c.row = c.homeRow; c.y = c.homeRow; c.targetRow = -1; c.switched = false;
+        continue;
+      }
+      const center = c.x + c.w / 2;
+      const passedMid = c.dir > 0 ? center >= W / 2 : center <= W / 2;
+      if (!c.switched && passedMid) {
+        c.switched = true;
+        const opts = [c.row - 1, c.row + 1].filter(r => r >= c.minRow && r <= c.maxRow);
+        c.targetRow = opts.length ? opts[Math.floor(Math.random() * opts.length)] : c.row;
+      }
+      if (c.targetRow >= 0) {
+        const d = c.targetRow > c.y ? 1 : -1;
+        c.y += d * LANE_SPEED * dt;
+        if ((d > 0 && c.y >= c.targetRow) || (d < 0 && c.y <= c.targetRow)) {
+          c.y = c.targetRow; c.row = c.targetRow; c.targetRow = -1;
+        } else {
+          c.row = Math.round(c.y);
+        }
+      }
+    }
   }
 
   function makeItems(count, width, spacing, canDive = false) {
@@ -175,8 +223,11 @@
       } else {
         homes[landed] = true;
         frogsSavedTotal++;
-        // Increase speed of all moving vehicles, logs, turtles & crocodiles by +5% immediately
-        for (const lane of lanes) lane.speed *= 1.05;
+        // Every 5 frogs saved (5, 10, 15 ...): +10% speed on all moving parts
+        if (frogsSavedTotal % FROGS_PER_SPEED_STEP === 0) {
+          for (const lane of lanes) lane.speed *= SPEED_STEP;
+          for (const c of changers) c.speed *= SPEED_STEP;
+        }
         const bonus = Math.round(timeLeft) * 10 + (flyHome === landed ? 200 : 0);
         score += 100 + bonus;
         if (flyHome === landed) { flashMsg = "FLY BONUS +200!"; flashTimer = 1.5; flyHome = -1; }
@@ -221,6 +272,16 @@
       const open = homes.map((v, i) => v ? -1 : i).filter(i => i >= 0);
       flyHome = open.length ? open[Math.floor(Math.random() * open.length)] : -1;
       flyTimer = 5.5;
+    }
+
+    updateChangers(dt);
+    // Motorcycles and speedboats are dangerous (speedboats also hit a frog riding a log/turtle)
+    for (const c of changers) {
+      if (Math.abs(c.y - frog.row) > 0.6) continue;
+      if (frog.x + 12 > c.x && frog.x - 12 < c.x + c.w) {
+        killFrog(c.kind === "moto" ? "HIT BY A MOTORCYCLE!" : "RUN OVER BY A SPEEDBOAT!");
+        return;
+      }
     }
 
     let ridingSpeed = 0;
@@ -450,7 +511,11 @@
       }
     }
 
-    if (state === "playing") drawFrogAt(frog.x, frog.y, 1);
+    for (const c of changers) {
+      if (c.kind === "boat") drawSpeedboat(c, nowSec); else drawMotorcycle(c);
+    }
+
+    if (state === "playing") drawFrogAt(frog.x, frog.y, 1, frog.dir);
 
     // Particles
     particles.forEach(p => {
@@ -470,9 +535,61 @@
     }
   }
 
-  function drawFrogAt(x, y, s) {
+  function drawSpeedboat(c, nowSec) {
+    const y = c.y * CELL, cy = y + CELL / 2;
+    const right = c.dir > 0;
+    const stern = right ? c.x : c.x + c.w;
+    const bow = right ? c.x + c.w : c.x;
+    const shoulder = right ? c.x + c.w * 0.62 : c.x + c.w * 0.38;
+    ctx.save();
+    // Wake
+    for (let i = 1; i <= 3; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.32 / i})`;
+      ctx.beginPath();
+      ctx.arc(stern - c.dir * i * 10, cy + Math.sin(nowSec * 18 + i) * 2, 5 + i * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Pointed hull
+    ctx.shadowColor = "#fb7185"; ctx.shadowBlur = 8;
+    ctx.fillStyle = "#2a0a0a"; ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(stern, y + 8); ctx.lineTo(shoulder, y + 8); ctx.lineTo(bow, cy);
+    ctx.lineTo(shoulder, y + CELL - 8); ctx.lineTo(stern, y + CELL - 8); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(stern, cy); ctx.lineTo(shoulder, cy); ctx.stroke();
+    ctx.fillStyle = "rgba(34, 211, 238, 0.75)";
+    ctx.beginPath(); ctx.arc((stern + shoulder) / 2, cy, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMotorcycle(c) {
+    const cy = c.y * CELL + CELL / 2;
+    const right = c.dir > 0;
+    ctx.save();
+    ctx.shadowColor = "#fb923c"; ctx.shadowBlur = 8;
+    // Wheels
+    ctx.fillStyle = "#111"; ctx.strokeStyle = "#fb923c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(c.x + 5, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(c.x + c.w - 5, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Slim body
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath(); ctx.roundRect(c.x + 3, cy - 3.5, c.w - 6, 7, 3); ctx.fill();
+    // Rider helmet
+    const rx = c.x + c.w * (right ? 0.42 : 0.58);
+    ctx.fillStyle = "#f0abfc";
+    ctx.beginPath(); ctx.arc(rx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+    // Headlight
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(right ? c.x + c.w : c.x - 3, cy - 2, 3, 4);
+    ctx.restore();
+  }
+
+  function drawFrogAt(x, y, s, dir = 0) {
     const r = 13.5 * s;
-    const rad = (frog.dir || 0) * Math.PI / 180;
+    const rad = (dir || 0) * Math.PI / 2;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rad);
@@ -538,7 +655,18 @@
   });
 
   btnStart.addEventListener("click", startGame);
-  btnMute.addEventListener("click", () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; });
+  function syncMuteButton() {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    btnMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+  }
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+    if (muted && audioCtx && audioCtx.state === "running") audioCtx.suspend();
+    else if (!muted && audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    syncMuteButton();
+  });
+  syncMuteButton();
 
   buildLanes();
   updateHud();

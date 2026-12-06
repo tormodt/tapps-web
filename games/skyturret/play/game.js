@@ -22,7 +22,19 @@
   if (typeof ResizeObserver !== "undefined" && canvas.parentElement) new ResizeObserver(resize).observe(canvas.parentElement);
   resize();
 
-  let mode3D = false, muted = false, audioCtx = null;
+  // Touch input: raise ground + turret (~one finger height, proportional) so it stays visible above the thumb.
+  // GB = ground base line; all turret/bomb/ground positions are relative to it so collisions stay consistent.
+  let touchMode = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  let GB = H;
+  function updateGroundBase() {
+    const lift = touchMode ? Math.round(Math.min(80, H * 0.12)) : 0;
+    GB = H - lift;
+  }
+  updateGroundBase();
+
+  let mode3D = false, audioCtx = null;
+  // Sound on/off is persisted (localStorage) and mutes everything (effects + intro melody)
+  let muted = localStorage.getItem("tapps_skyturret_muted") === "1";
   function sfx(freq, dur = 0.07, type = "square", vol = 0.06, delay = 0) {
     if (muted) return;
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -81,7 +93,7 @@
   function gameOver(reason) {
     state = "gameover";
     sfx(110, 0.35, "sawtooth", 0.14);
-    burst(W / 2, H - 46, "#fb7185", 36);
+    burst(W / 2, GB - 46, "#fb7185", 36);
     ovTitle.textContent = "TURRET DESTROYED";
     ovDesc.textContent = `${reason} • Final Score: ${score} (Best: ${best})`;
     btnStart.textContent = "▶ PLAY AGAIN";
@@ -94,7 +106,7 @@
     fireCooldown = 0.14;
     recoil = 1; muzzle = 0.08;
     const bx = W / 2 + Math.cos(angle) * 44;
-    const by = H - 48 + Math.sin(angle) * 44;
+    const by = GB - 48 + Math.sin(angle) * 44;
     bullets.push({ x: bx, y: by, vx: Math.cos(angle) * 760, vy: Math.sin(angle) * 760, life: 1.5 });
     score = Math.max(0, score - 1);
     sfx(680, 0.05, "sawtooth", 0.05);
@@ -105,6 +117,7 @@
   function loop(now) {
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
+    updateGroundBase();
     if (state === "playing") update(dt);
     draw();
     requestAnimationFrame(loop);
@@ -166,7 +179,7 @@
       } else if (c.type === "jet" && !c.dropped && Math.abs(c.x - W / 2) < W * 0.36) {
         c.dropped = true;
         const bx = c.x, by = c.y + 10;
-        const tx = W / 2, ty = H - 42;
+        const tx = W / 2, ty = GB - 42;
         const dx = tx - bx, dy = ty - by;
         const dist = Math.max(1, Math.hypot(dx, dy));
         const speed = 215 + Math.min(130, wave * 15);
@@ -178,19 +191,19 @@
     // Update bombs (locked dead-center onto turret — guaranteed hit unless shot down)
     for (const b of bombs) {
       b.x += b.vx * dt; b.y += b.vy * dt;
-      if (Math.hypot(b.x - W / 2, b.y - (H - 42)) < 34) {
+      if (Math.hypot(b.x - W / 2, b.y - (GB - 42)) < 34) {
         gameOver("Direct hit from a bomber jet!");
         return;
       }
     }
-    bombs = bombs.filter(b => b.y < H);
+    bombs = bombs.filter(b => b.y < GB);
 
     // Update paratroopers
     for (const t of troopers) {
       t.y += (t.chute ? t.vy : 260) * dt;
-      if (t.y >= H - 24) {
+      if (t.y >= GB - 24) {
         if (!t.chute) {
-          burst(t.x, H - 24, "#fbbf24", 10);
+          burst(t.x, GB - 24, "#fbbf24", 10);
           score += 5;
         } else {
           if (t.x < W / 2) landedLeft++; else landedRight++;
@@ -280,7 +293,7 @@
       ctx.strokeStyle = "rgba(34, 211, 238, 0.09)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(W / 2, H - 52, W * rf, Math.PI, 0);
+      ctx.arc(W / 2, GB - 52, W * rf, Math.PI, 0);
       ctx.stroke();
     }
     ctx.restore();
@@ -290,10 +303,10 @@
       ctx.strokeStyle = "rgba(34, 211, 238, 0.18)";
       ctx.lineWidth = 1;
       for (let i = 0; i < 8; i++) {
-        const y = H - 110 + i * 16;
+        const y = GB - 110 + i * 16;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
       }
-      const rx = W / 2 + Math.cos(angle) * 210, ry = H - 52 + Math.sin(angle) * 210;
+      const rx = W / 2 + Math.cos(angle) * 210, ry = GB - 52 + Math.sin(angle) * 210;
       ctx.strokeStyle = "rgba(34, 211, 238, 0.65)"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(rx, ry, 18, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(rx - 26, ry); ctx.lineTo(rx + 26, ry); ctx.moveTo(rx, ry - 26); ctx.lineTo(rx, ry + 26); ctx.stroke();
@@ -301,11 +314,11 @@
 
     // Neon Ground Deck
     ctx.fillStyle = "#0b1224";
-    ctx.fillRect(0, H - 24, W, 24);
+    ctx.fillRect(0, GB - 24, W, 24 + (H - GB));
     ctx.save();
     ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 10;
     ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(0, H - 24); ctx.lineTo(W, H - 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, GB - 24); ctx.lineTo(W, GB - 24); ctx.stroke();
     ctx.restore();
 
     function drawNeonTrooper(x, footY, trooperH, color, withChute) {
@@ -361,8 +374,8 @@
 
     const landedColorLeft = landedLeft >= 3 ? "#fb7185" : "#f472b6";
     const landedColorRight = landedRight >= 3 ? "#fb7185" : "#f472b6";
-    for (let i = 0; i < landedLeft; i++) drawNeonTrooper(W / 2 - 68 - i * 20, H - 24, 26, landedColorLeft, false);
-    for (let i = 0; i < landedRight; i++) drawNeonTrooper(W / 2 + 68 + i * 20, H - 24, 26, landedColorRight, false);
+    for (let i = 0; i < landedLeft; i++) drawNeonTrooper(W / 2 - 68 - i * 20, GB - 24, 26, landedColorLeft, false);
+    for (let i = 0; i < landedRight; i++) drawNeonTrooper(W / 2 + 68 + i * 20, GB - 24, 26, landedColorRight, false);
 
     // Detailed Neon Helicopters & Delta-Wing Fighter Jets (Android style)
     for (const c of craft) {
@@ -451,7 +464,7 @@
     // Layered Glowing Neon Barrel (Android TurretRenderer2D style)
     const barrelLen = (mode3D ? 58 : 48) - recoil * 8;
     ctx.save();
-    ctx.translate(W / 2, H - 52);
+    ctx.translate(W / 2, GB - 52);
     ctx.rotate(angle);
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(34, 211, 238, 0.32)"; ctx.lineWidth = 18;
@@ -472,12 +485,12 @@
     ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 12;
     ctx.fillStyle = "#16213e";
     ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(W / 2, H - 48, 22, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, GB - 48, 22, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#0f172a";
-    ctx.beginPath(); ctx.roundRect(W / 2 - 32, H - 48, 64, 24, 4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(W / 2 - 32, GB - 48, 64, 24, 4); ctx.fill(); ctx.stroke();
     // Glowing armor core bar
     ctx.fillStyle = "#34d399";
-    ctx.fillRect(W / 2 - 14, H - 40, 28, 5);
+    ctx.fillRect(W / 2 - 14, GB - 40, 28, 5);
     ctx.restore();
 
     particles.forEach(p => {
@@ -490,11 +503,15 @@
   function aimAt(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     const x = clientX - r.left, y = clientY - r.top;
-    angle = Math.atan2(y - (H - 48), x - W / 2);
+    angle = Math.atan2(y - (GB - 48), x - W / 2);
     angle = Math.max(-Math.PI + 0.16, Math.min(-0.16, angle));
   }
 
   canvas.addEventListener("pointermove", e => { if (state === "playing") aimAt(e.clientX, e.clientY); });
+  canvas.addEventListener("pointerdown", e => {
+    const t = e.pointerType === "touch" || e.pointerType === "pen";
+    if (t !== touchMode) { touchMode = t; updateGroundBase(); }
+  });
   canvas.addEventListener("pointerdown", e => { if (state === "playing") { aimAt(e.clientX, e.clientY); firing = true; fire(); } });
   window.addEventListener("pointerup", () => { firing = false; });
   window.addEventListener("keydown", e => {
@@ -506,7 +523,19 @@
 
   btnStart.addEventListener("click", startGame);
   btnView.addEventListener("click", () => { mode3D = !mode3D; updateHud(); });
-  btnMute.addEventListener("click", () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; });
+  function syncMuteButton() {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    btnMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+    btnMute.title = muted ? "Sound off" : "Sound on";
+  }
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    localStorage.setItem("tapps_skyturret_muted", muted ? "1" : "0");
+    if (muted && audioCtx && audioCtx.state === "running") audioCtx.suspend();
+    else if (!muted && audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    syncMuteButton();
+  });
+  syncMuteButton();
 
   updateHud();
   requestAnimationFrame(loop);

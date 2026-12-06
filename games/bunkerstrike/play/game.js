@@ -207,7 +207,7 @@ function submitScore(score, island) {
 // ---------------- SIMULATION ----------------
 const sound = new SoundEngine();
 sound.soundEnabled = settings.sound;
-sound.musicEnabled = settings.music;
+sound.musicEnabled = settings.sound && settings.music;
 
 let nextId = 1;
 let state = null;
@@ -879,8 +879,10 @@ function renderViewport(pal, fx, fy, vpLeft, vpW, vpH, forTeam) {
   const tilePx = Math.max(24, Math.min(60, Math.min(vpW, vpH) / 13));
   const sx = state.shake > 0 ? (Math.random() - 0.5) * 16 * state.shake : 0;
   const sy = state.shake > 0 ? (Math.random() - 0.5) * 16 * state.shake : 0;
-  const camX = Math.max(0, Math.min(Math.max(0, state.cols * tilePx - vpW), fx * tilePx - vpW * 0.5)) + sx;
-  const camY = Math.max(0, Math.min(Math.max(0, state.rows * tilePx - vpH), fy * tilePx - vpH * 0.5)) + sy;
+  // Center the island with symmetric letterboxing when it is smaller than the viewport (tablets/desktop)
+  const worldW = state.cols * tilePx, worldH = state.rows * tilePx;
+  const camX = (worldW <= vpW ? -(vpW - worldW) * 0.5 : Math.max(0, Math.min(worldW - vpW, fx * tilePx - vpW * 0.5))) + sx;
+  const camY = (worldH <= vpH ? -(vpH - worldH) * 0.5 : Math.max(0, Math.min(worldH - vpH, fy * tilePx - vpH * 0.5))) + sy;
   const toX = (wx) => vpLeft + wx * tilePx - camX;
   const toY = (wy) => wy * tilePx - camY;
 
@@ -1275,7 +1277,12 @@ document.getElementById('btnCloseSettings').onclick = () => {
   settings.callsign = (document.getElementById('optCallsign').value || 'CMD-95').trim().slice(0, 14);
   retroStyle = settings.retro;
   sound.soundEnabled = settings.sound;
-  sound.musicEnabled = settings.music;
+  sound.musicEnabled = settings.sound && settings.music;
+  // Sound off is a master mute: also silence any melody/effects already scheduled
+  if (sound.ctx) {
+    if (!settings.sound && sound.ctx.state === 'running') sound.ctx.suspend();
+    else if (settings.sound && sound.ctx.state === 'suspended') sound.ctx.resume();
+  }
   saveSettings();
   document.getElementById('menuStylePill').textContent = retroStyle ? '90s RETRO' : 'NEON NIGHT OPS';
   hideOverlay('settingsOverlay');

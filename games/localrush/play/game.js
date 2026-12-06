@@ -36,7 +36,9 @@
     ];
   }
 
+  const MUTE_KEY = "tapps_localrush_muted";
   let muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch (_) {}
   let audioCtx = null;
   let beatTimer = 0;
   function tone(freq, dur = 0.08, type = "sine", vol = 0.07) {
@@ -553,7 +555,17 @@
     a.download = `local-rush-${city.toLowerCase()}.png`;
     a.click();
   });
-  btnMute.addEventListener("click", () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; });
+  function renderMute() {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    btnMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+  }
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (_) {}
+    if (muted && audioCtx && audioCtx.state === "running") audioCtx.suspend();
+    renderMute();
+  });
+  renderMute();
 
   requestAnimationFrame(loop);
 })();

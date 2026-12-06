@@ -26,9 +26,14 @@
   window.addEventListener("resize", fitCanvas);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitCanvas).observe(stage);
   fitCanvas();
+  window.addEventListener("resize", () => updatePaddleLift());
+  window.addEventListener("touchstart", () => {
+    if (!touchMode) { touchMode = true; updatePaddleLift(); }
+  }, { once: true, passive: true });
 
   // Audio
-  let muted = false;
+  const MUTE_KEY = "tapps_brickbreaker_muted";
+  let muted = localStorage.getItem(MUTE_KEY) === "1";
   let actx = null;
   function sfx(freq, dur = 0.06, type = "square", vol = 0.06, endFreq = null) {
     if (muted) return;
@@ -43,7 +48,20 @@
     o.connect(g); g.connect(actx.destination);
     o.start(t); o.stop(t + dur);
   }
-  btnMute.addEventListener("click", () => { muted = !muted; btnMute.textContent = muted ? "🔇" : "🔊"; });
+  function renderMute() {
+    btnMute.textContent = muted ? "🔇" : "🔊";
+    btnMute.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+    btnMute.title = muted ? "Sound off" : "Sound on";
+  }
+  renderMute();
+  btnMute.addEventListener("click", () => {
+    muted = !muted;
+    try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (_) {}
+    if (muted && actx && actx.state === "running") actx.suspend();
+    else if (!muted && actx && actx.state === "suspended") actx.resume();
+    renderMute();
+    btnMute.blur();
+  });
 
   const PALETTE = ["#ff2e93", "#00e5ff", "#ffd600", "#39ff14", "#a855f7", "#ff6d00"];
   const LEVELS = [
@@ -77,7 +95,22 @@
   let level = 1;
   let lives = 3;
   let combo = 0;
-  let paddle = { x: W / 2, y: H - 46, w: 185, h: 18 };
+  const PADDLE_Y_BASE = H - 46;
+  let paddle = { x: W / 2, y: PADDLE_Y_BASE, w: 185, h: 18 };
+
+  // Touch layout: lift the paddle about one finger height above the bottom so it stays
+  // visible above the steering finger. Only when touch is detected. The ball loss line stays
+  // at the bottom edge (a ball below the paddle can never come back anyway).
+  let touchMode = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  function updatePaddleLift() {
+    let lift = 0;
+    if (touchMode) {
+      const cssW = canvas.getBoundingClientRect().width || W;
+      const scale = cssW / W; // CSS px per canvas unit
+      lift = Math.max(70, Math.min(150, 80 / Math.max(0.05, scale)));
+    }
+    paddle.y = PADDLE_Y_BASE - lift;
+  }
   let timers = { expand: 0, laser: 0, laserCd: 0, catch: 0, fireball: 0, slow: 0, banner: 0, shake: 0 };
   let bricks = [], balls = [], capsules = [], lasers = [], sparks = [], popups = [];
   const keys = {};
@@ -304,6 +337,7 @@
       if (b.stuck) {
         b.x = Math.max(b.r + 10, Math.min(W - b.r - 10, paddle.x + b.offset));
         b.y = paddle.y - 16;
+        b.trail.length = 0; // resting on paddle: no ghost trail left where the ball landed
         continue;
       }
       const spd = Math.hypot(b.vx, b.vy);
@@ -330,6 +364,7 @@
           const ratio = Math.max(-1, Math.min(1, (b.x - paddle.x) / (paddle.w / 2)));
           if (timers.catch > 0) {
             b.stuck = true; b.offset = b.x - paddle.x; b.vx = 0; b.vy = 0;
+            b.y = paddle.y - 16; b.trail.length = 0;
             sfx(440, 0.05, "sine", 0.06);
             break;
           }
@@ -499,7 +534,7 @@
     if (state === "playing" && balls.some(b => b.stuck)) {
       ctx.fillStyle = "rgba(0, 229, 255, 0.85)";
       ctx.font = "800 14px system-ui";
-      ctx.fillText("CLICK OR PRESS SPACE TO LAUNCH", W / 2, H - 108);
+      ctx.fillText(touchMode ? "TAP TO LAUNCH" : "CLICK OR PRESS SPACE TO LAUNCH", W / 2, paddle.y - 62);
     }
     ctx.restore();
   }
@@ -512,6 +547,7 @@
   }
   canvas.addEventListener("pointermove", e => { if (state === "playing") moveToClientX(e.clientX); });
   canvas.addEventListener("pointerdown", e => {
+    if (e.pointerType === "touch" && !touchMode) { touchMode = true; updatePaddleLift(); }
     if (state === "playing") {
       moveToClientX(e.clientX);
       launchOrFire();
@@ -538,6 +574,7 @@
     draw();
     requestAnimationFrame(loop);
   }
+  updatePaddleLift();
   loadLevel(1);
   requestAnimationFrame(loop);
 })();
