@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "default": {
+    "freeRounds": 15,
+    "rampUntilRound": 40,
+    "rampEvery": 5,
+    "fullEvery": 3,
+    "minSecondsBetween": 60,
+    "skipAfterRewardedMinutes": 5,
+    "upsellEveryNthInterstitial": 3
+  },
+  "games": {
+    "frogrush": {},
+    "localrush": {},
+    "bunkerstrike": {},
+    "skyturret": {},
+    "buildercrew": {},
+    "brickbreaker": {},
+    "starswarm": {}
+  }
+}
