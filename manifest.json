@@ -1,0 +1,21 @@
+{
+  "name": "Tapps.fun — Retro & Physics Arcade Games",
+  "short_name": "Tapps",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101216",
+  "theme_color": "#060b18",
+  "description": "Free retro and physics arcade games playable directly in your browser.",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/games/frogrush/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
