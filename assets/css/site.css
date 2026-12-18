@@ -200,24 +200,26 @@ a {
 /* Uniform action row */
 .card-actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin-top: 4px;
 }
 
 .icon-btn {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 9px 6px;
+  padding: 9px 4px;
   border-radius: 6px;
   background: #1d2129;
   border: 1px solid var(--border);
   font-family: var(--mono);
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  white-space: nowrap;
   color: var(--text);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
